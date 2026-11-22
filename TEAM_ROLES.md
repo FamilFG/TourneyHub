@@ -35,9 +35,9 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 - [ ] Define Pydantic request/response schemas (`app/schemas/`).
 - [ ] Implement Auth & Users endpoints (`/auth/register`, `/auth/login`, `/auth/me`, `/users/me`, `/admin/users`) with JWT and RBAC for all 4 roles (`Organizer`, `Team Captain`, `Spectator`, `Admin`).
 - [ ] Implement Tournaments, Teams, Matches, and Standings endpoints (`/tournaments`, `/tournaments/{id}/teams`, `/tournaments/{id}/generate`, `/matches/{id}/result`, `/tournaments/{id}/standings`, `/tournaments/{id}/bracket`).
-- [ ] Wire `app/application/use_cases/` between FastAPI routers, Yusif's `app/domain/`, and repositories (including result correction `PATCH /matches/{id}/result` with transactions).
-- [ ] Optional (Should-have): add `/tournaments/{id}/simulation` endpoints.
-- [ ] Review and merge team Pull Requests into `main`.
+- [ ] Wire `app/application/use_cases/` between FastAPI routers, Yusif's `app/domain/`, and repositories (including result entry/correction `POST`/`PATCH /matches/{id}/result` with transactions, optimistic locking via `MatchModel.version` returning `409 Conflict` on concurrent updates, and exposing the `Writer` monad audit trail).
+- [ ] Optional (Should-have): add `/tournaments/{id}/simulation` endpoints returning team win/advancement probabilities, per-match probability history (for the chart), and seeded reproducibility.
+- [ ] Review and merge team Pull Requests into `main`, and manage **LC10** release stages via Git tags & GitHub Releases (`v0.1.0-alpha`, `v0.2.0-beta`, `v0.9.0-rc1`, `v1.0.0`).
 
 ---
 
@@ -50,17 +50,18 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 - [ ] Implement initial `BracketService` with simple `if format == ...` branching (keep this initial version in Git history as the baseline for LC11 Refactoring).
 - [ ] Implement `RoundRobinStrategy` (supporting even and odd team counts with byes, ensuring `n*(n-1)/2` matches and no team playing twice in the same round).
 - [ ] Implement `SingleEliminationStrategy` (supporting power-of-two brackets and byes for non-power-of-two counts, `n-1` total matches).
-- [ ] Refactor `BracketService` into **Strategy + Factory** patterns (`BracketStrategy` interface + concrete strategies + factory selection) and document the before/after comparison in `docs/refactoring.md` (**LC11**).
+- [ ] Refactor `BracketService` into **Strategy + Factory** patterns (`BracketStrategy` interface + concrete strategies + factory selection) from the saved `if/elif` baseline commit (`18c71aa`) and document code smells plus before/after maintainability metrics (e.g., cyclomatic complexity, MTTR) in `docs/refactoring.md` (**LC11**).
 - [ ] Implement `StandingsService` with deterministic tie-breaker strategies (`goal_difference.py`, `head_to_head.py`).
 - [ ] Implement remaining **LC07** Design Patterns where they solve real problems:
   - **Command:** `ReportResult` (`app/domain/commands/report_result.py`) supporting result entry and correction/undo.
   - **Observer:** automatic standings/bracket progression updates triggered when a match result is recorded.
   - **Decorator:** caching wrapper around `StandingsService`.
 - [ ] Implement **LC08** functional error handling / monads (`app/domain/monads/`):
-  - `Either` (bracket validation returning error or valid bracket).
+  - `Either` (bracket validation returning error or valid bracket, and wrapping simulation requests that cannot run).
   - `Maybe` (optional values such as tournament winner or next match).
   - `Writer` (audit trail for draw, result entry, and result correction).
-- [ ] Write thorough unit tests in `tests/unit/domain/` covering Round Robin, Single Elimination, byes, standings, tie-breakers, and result correction.
+  - `List` (`bind`) for Round Robin pair generation.
+- [ ] Write thorough unit and **property-based tests** (e.g., `hypothesis` or parametrized property checks: `n*(n-1)/2` Round Robin matches, `n-1` Single Elimination matches, no team plays twice in the same round) in `tests/unit/domain/` covering Round Robin, Single Elimination, byes, standings, tie-breakers, and result correction (**LC09**).
 - [ ] Optional (Should-have): implement `DoubleEliminationStrategy` and the seeded **Monte Carlo probability simulator** (`simulation_service.py` + `test_simulation.py`).
 
 ---
@@ -75,10 +76,10 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 - [ ] Build Team Registration UI (Team Captain registering/managing a team in an open tournament).
 - [ ] Build Schedule / Bracket visualization view (displaying rounds, matchups, byes, and winners returned by the backend).
 - [ ] Build Standings table view (played, wins, draws, losses, GF, GA, GD, points).
-- [ ] Build Match Result Entry & Correction UI (Organizer only, showing validation and permission errors from the API).
+- [ ] Build Match Result Entry & Correction UI (Organizer only, displaying validation/permission/conflict errors and the match result correction audit trail returned by the API).
 - [ ] Build Public Spectator view (accessible without signing in).
 - [ ] Create `scripts/seed_demo_data.py` to populate sample users, tournaments, teams, and matches for fast testing and the final demo.
-- [ ] Optional (Should-have): add Monte Carlo probability display on the tournament page if the simulator is delivered.
+- [ ] Optional (Should-have): add Monte Carlo probability table and chart on the tournament page showing how each team's win probability changed after every match (labeled as estimates with simulation count and assumptions).
 
 ---
 
@@ -108,16 +109,16 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 **Owns:** Containerization, automated CI pipeline, monitoring, integration/regression tests, and QA reports (**LC09, LC10, LC12**).
 
 **Checklist:**
-- [ ] Create `docker-compose.yml` for local development (`db` PostgreSQL service first, then full stack with `api` and `nginx`).
+- [ ] Create `docker-compose.yml` and environment configs (`local`, `staging`, `production`) supporting `db`, `api`, `nginx`, a separate simulation `worker` service, and **blue-green / canary release** of a new bracket algorithm version via Nginx with rollback (**LC12**).
 - [ ] Create `infra/docker/Dockerfile` and `infra/docker/nginx.conf`.
 - [ ] Set up `scripts/wait_for_db.py` if needed for container startup ordering.
 - [ ] Configure GitHub Actions CI (`.github/workflows/ci.yml`) to run `pytest` and a linter (`ruff` or `flake8`) on every Pull Request to `main` (**LC10**).
 - [ ] Configure test fixtures in `tests/conftest.py` (test database, FastAPI `TestClient`, auth helpers).
 - [ ] Write API & DB integration tests in `tests/integration/` (`test_auth_api.py`, `test_tournaments_api.py`, `test_results_api.py`, unauthorized access checks).
-- [ ] Write edge-case regression tests in `tests/regression/test_bracket_edge_cases.py` (odd team counts, byes, duplicate team registration, too few participants, correcting results after later rounds, invalid state transitions).
+- [ ] Write edge-case regression tests in `tests/regression/test_bracket_edge_cases.py` (odd team counts, byes, duplicate team registration, too few participants, correcting results after later rounds, invalid state transitions, and concurrent result updates verifying optimistic locking `409 Conflict`).
 - [ ] Write `docs/test-plan.md` (unit, integration, regression strategy, Definition of Done).
-- [ ] Configure monitoring stack in `infra/prometheus/prometheus.yml` and `infra/grafana/dashboards/` (HTTP request count, latency, match results entered).
-- [ ] Generate and save test coverage report (`pytest --cov=app`) and defect report in `docs/reports/` (**LC09**).
+- [ ] Configure monitoring stack in `infra/prometheus/prometheus.yml` and `infra/grafana/dashboards/` (HTTP request count, latency, match results entered, `simulation_duration_seconds`).
+- [ ] Generate and save test coverage report (`pytest --cov=app`), defect report, and **defect density** metric in `docs/reports/` (**LC09**).
 
 ---
 
@@ -161,28 +162,28 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 - **Famil & Yusif & Tural:** Fix any integration bugs discovered during the end-to-end check.
 
 ### Day 6 — Advanced Design Patterns, Monads & Result Correction (LC07 / LC08)
-- **Yusif:** Implement **Command** (`ReportResult` with undo/correction), **Observer** (auto-updating standings/bracket), **Decorator** (cached `StandingsService`), and **Monads** (`Either`, `Maybe`, `Writer`) with unit tests.
-- **Famil:** Integrate result correction (`PATCH /matches/{id}/result`) with database transactions and audit logging.
-- **Kamran:** Build Bracket Visualization view (Single Elimination rounds & matchups) and Result Correction UI.
-- **Tural:** Write regression tests in `tests/regression/test_bracket_edge_cases.py` (odd teams, byes, duplicate registration, invalid transitions, result correction).
+- **Yusif:** Implement **Command** (`ReportResult` with undo/correction), **Observer** (auto-updating standings/bracket), **Decorator** (cached `StandingsService`), and **Monads** (`Either`, `Maybe`, `Writer`, and `List` with `bind` for Round Robin pairs) with unit and property-based tests.
+- **Famil:** Integrate result entry/correction (`POST`/`PATCH /matches/{id}/result`) with database transactions, optimistic locking (`MatchModel.version` -> `409 Conflict`), and `Writer` audit trail exposure.
+- **Kamran:** Build Bracket Visualization view (Single Elimination rounds & matchups) and Result Correction UI (including audit trail display).
+- **Tural:** Write regression tests in `tests/regression/test_bracket_edge_cases.py` (odd teams, byes, duplicate registration, invalid transitions, result correction, and concurrent updates returning `409 Conflict`).
 - **Danil:** Write `docs/project-plan.md` and `docs/risk-register.md`.
 
 ### Day 7 — Public Pages, Nginx & Monitoring (LC12)
 - **Kamran:** Build Public Spectator tournament page (accessible without login) and polish UI error/permission messages.
-- **Tural:** Add `nginx` (`infra/docker/nginx.conf`), `prometheus`, and `grafana` to `docker-compose.yml` and `infra/` (tracking HTTP count, latency, match results entered).
+- **Tural:** Add `nginx` (`infra/docker/nginx.conf`), `prometheus`, and `grafana` to `docker-compose.yml` and `infra/` (tracking HTTP count, latency, match results entered, `simulation_duration_seconds`), plus `local`/`staging`/`production` configs and blue-green/canary Nginx routing with rollback.
 - **Danil:** Create UML #7 (`docker-architecture.puml`) and finalize `docs/api.md`.
 - **Famil:** Audit all endpoints for proper HTTP status codes (`401`, `403`, `404`, `409`, `422`), permission enforcement, and Swagger documentation.
 
 ### Day 8 — Should-Have Features (Only if MVP Is Completely Stable)
 - **Yusif:** Implement seeded **Monte Carlo probability simulator** (`simulation_service.py` + `test_simulation.py`) and optionally `DoubleEliminationStrategy`.
-- **Famil:** Add `POST /tournaments/{id}/simulation` and `GET /tournaments/{id}/simulation` endpoints.
-- **Kamran:** Add simulation probability display (clearly labeled as estimates with simulation count) to the tournament page.
-- **Tural:** Run full test suite with coverage (`pytest --cov=app --cov-report=term-missing`) and draft `docs/test-plan.md` + `docs/reports/`.
+- **Famil:** Add `POST /tournaments/{id}/simulation` and `GET /tournaments/{id}/simulation` endpoints (with background simulation worker integration).
+- **Kamran:** Add simulation probability table and win-probability history chart (clearly labeled as estimates with simulation count and assumptions) to the tournament page.
+- **Tural:** Add the separate simulation `worker` service to `docker-compose.yml`, run full test suite with coverage (`pytest --cov=app --cov-report=term-missing`), and draft `docs/test-plan.md` + `docs/reports/`.
 
 ### Day 9 — Quality Freeze, Coverage & Documentation Check
-- **Tural:** Finalize `docs/test-plan.md`, save final coverage report and defect report in `docs/reports/`, and verify GitHub Actions CI is green on `main`.
+- **Tural:** Finalize `docs/test-plan.md`, save final coverage report, defect report, and **defect density** metric in `docs/reports/`, and verify GitHub Actions CI is green on `main`.
 - **Danil:** Verify all 7 UML diagrams and all markdown docs are complete and consistent with the actual code; finalize presentation slides.
-- **Famil, Yusif, Kamran:** Bug fixes only (no risky new features), ensure `scripts/seed_demo_data.py` runs cleanly from scratch.
+- **Famil, Yusif, Kamran:** Bug fixes only (no risky new features), ensure `scripts/seed_demo_data.py` runs cleanly from scratch, and tag release stages (`v0.1.0-alpha`, `v0.2.0-beta`, `v0.9.0-rc1`, `v1.0.0`).
 
 ### Day 10 — Full Stack Test & Demo Rehearsal
 - **Whole Team:**
@@ -208,4 +209,5 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
    - Request a review from **Famil** (or another teammate).
    - Merge only after review approval and green CI checks.
 5. **Commit message style:** `feat: ...`, `fix: ...`, `test: ...`, `docs: ...`, `refactor: ...`, `chore: ...`.
-6. **Priority rule:** Never start Should-have features (Monte Carlo, Double Elimination, Grafana) until the core **Must-have** flow works end-to-end.
+6. **Release stages & pinned dependencies (LC10):** Keep `requirements.txt` pinned and publish release stages as Git tags and GitHub Releases (`v0.1.0-alpha`, `v0.2.0-beta`, `v0.9.0-rc1`, `v1.0.0`).
+7. **Priority rule:** Never start Should-have features (Monte Carlo, Double Elimination, Grafana) until the core **Must-have** flow works end-to-end.

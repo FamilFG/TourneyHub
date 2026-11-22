@@ -188,12 +188,12 @@ python -m ruff check app tests
 | Topic | Implementation in TourneyHub |
 |---|---|
 | **LC01–LC06** | SRS, MoSCoW backlog, sprint plan, risk register, and 7 UML diagrams in `docs/uml/` |
-| **LC07 (OOP & Patterns)** | Strategy, Factory, Observer, Command (`ReportResult` + undo), Decorator (cached standings), SRP & OCP |
-| **LC08 (Functional / Monads)** | `Either` (bracket validation), `Maybe` (optional winner/next match), `Writer` (audit trail) |
-| **LC09 (Testing)** | `pytest` unit, integration, and edge-case regression suites + coverage & defect reports |
-| **LC10 (VCS & CI)** | Feature branches, Pull Request reviews, pinned dependencies, GitHub Actions CI (`pytest` + `ruff`) |
-| **LC11 (Refactoring)** | Documented `BracketService` refactoring from conditional `if/elif` branching to `BracketStrategy` |
-| **LC12 (Deployment & Ops)** | Docker Compose (`api`, `db`, `nginx`), Prometheus metrics, Grafana dashboards |
+| **LC07 (OOP & Patterns)** | Strategy, Factory, Observer, Command (`ReportResult` + undo), Decorator (cached standings), Singleton, SRP & OCP |
+| **LC08 (Functional / Monads)** | `Either` (bracket & simulation validation), `Maybe` (optional winner/next match), `Writer` (audit trail), `List` (`bind` for Round Robin pairs) |
+| **LC09 (Testing)** | `pytest` unit, **property-based**, integration, and edge-case regression suites + coverage, defect reports & **defect density** |
+| **LC10 (VCS & CI)** | Feature branches, Pull Request reviews, release stages (`alpha`, `beta`, `RC`, `1.0`), pinned dependencies, GitHub Actions CI (`pytest` + `ruff`) |
+| **LC11 (Refactoring)** | Documented `BracketService` refactoring (`18c71aa` → `BracketStrategy` + `BracketFactory`) with code smells & maintainability metrics |
+| **LC12 (Deployment & Ops)** | Docker Compose (`api`, `db`, `nginx`, `prometheus`, `grafana`, simulation `worker`), `local`/`staging`/`production` envs, blue-green/canary release with rollback |
 
 ---
 
