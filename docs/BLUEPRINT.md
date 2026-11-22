@@ -208,7 +208,6 @@ The following structure is a practical starting point. It is a proposed implemen
 tourneyhub/
 │
 ├── README.md
-├── .env.example
 ├── .gitignore
 ├── pyproject.toml
 ├── requirements.txt
@@ -731,11 +730,11 @@ The endpoints below are a proposed starting contract. Confirm request fields and
 
 ---
 
-## 10. Design Patterns and Course Topic Mapping
+## 10. Design Patterns and Engineering Practices
 
-The project proposal aims to demonstrate LC01–LC12. The following is how the proposed implementation maps the named concepts to real features.
+TourneyHub applies proven software engineering principles and patterns to solve real architectural and algorithmic problems cleanly.
 
-### LC07 — OOP, SOLID, Design Patterns
+### OOP, SOLID, and Design Patterns
 
 | Pattern / Principle | TourneyHub usage |
 |---|---|
@@ -750,7 +749,7 @@ The project proposal aims to demonstrate LC01–LC12. The following is how the p
 
 Do not use a pattern just to claim that it exists. Each pattern should solve a real design problem and have a clear implementation.
 
-### LC08 — Monads / Functional Error Handling
+### Monads & Functional Error Handling
 
 The proposal names these concepts:
 
@@ -761,7 +760,7 @@ The proposal names these concepts:
 
 Keep these abstractions small and explain why they are useful in the code and report.
 
-### LC09 — Testing
+### Testing Strategy & Quality
 
 - Unit tests for pure bracket and standings logic.
 - Integration tests for API and database behavior.
@@ -777,14 +776,14 @@ Useful properties:
 - Invalid participant configurations are rejected.
 - Standings are deterministic for the same match results.
 
-### LC10 — Version Control and CI
+### Version Control & CI
 
 - Use feature branches and Pull Requests.
 - Run pytest and a linter in GitHub Actions.
 - Pin dependencies.
 - Use release stages: alpha, beta, release candidate, 1.0.
 
-### LC11 — Refactoring
+### Refactoring
 
 Document one clear refactoring:
 
@@ -794,7 +793,7 @@ Document one clear refactoring:
 4. Add or preserve tests to prove behavior did not change.
 5. Compare maintainability and explain the improvement.
 
-### LC12 — Deployment and Operations
+### Deployment & Operations
 
 Proposed Docker Compose services:
 
@@ -1038,9 +1037,7 @@ pip install -r requirements-dev.txt
 
 ### 4. Configure environment variables
 
-Copy `.env.example` to `.env` and fill in local values.
-
-Example `.env.example`:
+Create a local `.env` file in the project root with your local settings:
 
 ```dotenv
 APP_NAME=TourneyHub
@@ -1110,7 +1107,7 @@ pytest --cov=app --cov-report=term-missing
 | `DATABASE_URL` | PostgreSQL connection string |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Authentication token lifetime |
 
-Add new variables to `.env.example` when the application needs them. Never add real passwords, tokens, or production secrets to Git.
+Document new environment variables in `app/core/config.py` and `README.md` when the application needs them. Never add real passwords, tokens, or production secrets to Git.
 
 ---
 
