@@ -37,8 +37,7 @@
 > **Project Documentation Hub:**
 > - [PROJECT_SPEC.md](./PROJECT_SPEC.md) — Locked enums, scoring rules, tie-breakers, and domain/API handoff contracts
 > - [TEAM_ROLES.md](./TEAM_ROLES.md) — 5-person ownership boundaries, checklists, and 10-session roadmap
-> - [YUSIF_TASKS.md](./YUSIF_TASKS.md) — Step-by-step pure Python domain engine guide
-> - [docs/BLUEPRINT.md](./docs/BLUEPRINT.md) — Complete original architectural blueprint & course mapping
+> - [docs/BLUEPRINT.md](./docs/BLUEPRINT.md) — Complete architectural blueprint & technical design
 
 ---
 
@@ -69,18 +68,58 @@
 
 ## 🏗 System Architecture
 
-TourneyHub follows a **layered Clean Architecture** where all dependencies point inward.
+TourneyHub follows a **layered Clean Architecture** where all business logic is isolated in pure Python and all outer-layer dependencies point inward.
 
 ```mermaid
-flowchart TD
-    UI["Browser / Web UI"] -->|HTTP / JSON| API["FastAPI Router Layer (Auth / RBAC / Pydantic)"]
-    API --> APP["Application Layer (Use Cases & Transactions)"]
-    APP --> DOM["Pure Python Domain Layer (Strategies / Commands / Monads / Simulation)"]
-    APP --> REPO["Infrastructure Layer (SQLAlchemy Repositories)"]
-    REPO --> DB["PostgreSQL 16 Database"]
+flowchart TB
+    subgraph edge["Client & Edge"]
+        UI["React SPA (app/frontend/)"]
+        NGINX["Nginx Reverse Proxy (Blue-Green / Canary)"]
+    end
+
+    subgraph api_app["API & Application Layers"]
+        API["FastAPI v1 Routers (JWT Auth, RBAC, CORS, Pydantic v2)"]
+        APP["Application Use Cases (Transactions, Optimistic Locking, Audit Log)"]
+    end
+
+    subgraph domain["Pure Python Domain Engine (app/domain/)"]
+        STRAT["Bracket Strategies & Factory (Round Robin, Single / Double Elim)"]
+        STAND["Standings & Tie-Breakers (Cached Decorator)"]
+        CMD["Command (ReportResult + undo) & Observer"]
+        MONAD["Monads (Either, Maybe, Writer, List)"]
+        SIM["Monte Carlo Simulator (Seeded RNG)"]
+    end
+
+    subgraph infra["Data & Background Processing"]
+        REPO["SQLAlchemy 2.0 Repositories & Alembic Migrations"]
+        DB[("PostgreSQL 16")]
+        WORKER["Simulation Worker"]
+    end
+
+    subgraph ops["Observability"]
+        PROM["Prometheus Metrics"]
+        GRAF["Grafana Dashboards"]
+    end
+
+    UI -->|"HTTP / JSON"| NGINX
+    NGINX -->|"Route v1 / Canary v2"| API
+    API --> APP
+    APP --> STRAT
+    APP --> STAND
+    APP --> CMD
+    APP --> MONAD
+    APP --> REPO
+    APP -.->|"Async job"| WORKER
+    WORKER --> SIM
+    SIM --> STRAT
+    SIM --> STAND
+    REPO --> DB
+    API -.->|"/metrics"| PROM
+    WORKER -.->|"Simulation duration"| PROM
+    PROM --> GRAF
 ```
 
-> **Dependency Rule:** `app/domain/` contains **pure Python only** — it never imports FastAPI, SQLAlchemy, or HTTP objects. This keeps bracket algorithms, standings math, and Monte Carlo simulations fast, deterministic, and independently unit-testable.
+> **Dependency Rule:** `app/domain/` contains **pure Python only** — it never imports FastAPI, SQLAlchemy, or HTTP objects. This keeps bracket algorithms, standings math, and Monte Carlo simulations fast, deterministic, and independently unit-testable. Note: `React SPA`, `Nginx`, `Simulation Worker`, and `Prometheus/Grafana` represent the full target deployment stack alongside the implemented FastAPI + Alembic + Domain core.
 
 ---
 
@@ -89,30 +128,33 @@ flowchart TD
 ```text
 Software-Engineering-Project/
 ├── app/
-│   ├── main.py                       # FastAPI entrypoint & /health probe
+│   ├── main.py                       # FastAPI entrypoint, CORS & /health probe
 │   ├── core/                         # Config, JWT security, RBAC & transition policies
 │   ├── schemas/                      # Pydantic v2 request/response contracts
 │   ├── api/
 │   │   ├── deps.py                   # Auth, role & visibility dependencies
-│   │   └── v1/endpoints/             # auth, users, tournaments, teams (+ matches/standings/simulations)
-│   ├── application/                  # Use cases & orchestration (API <-> Domain <-> DB)
+│   │   └── v1/endpoints/             # auth, users, tournaments, teams, matches (+ standings/simulations)
+│   ├── application/
+│   │   └── use_cases/                # Use cases & orchestration (generate_bracket, etc.)
 │   ├── domain/                       # Pure Python tournament engine (Yusif)
 │   ├── infrastructure/
 │   │   ├── database/                 # SQLAlchemy 2.0 Base, session & 7 ORM tables
-│   │   └── repositories/             # User, Tournament, Team (+ Match) repositories
-│   └── frontend/                     # Web UI (Kamran)
+│   │   └── repositories/             # User, Tournament, Team & Match repositories
+│   └── frontend/                     # React Web UI (Kamran)
+├── migrations/                       # Alembic schema migrations
 ├── tests/
-│   ├── test_core_api.py              # Core Auth, RBAC, Tournament & Team API tests
-│   ├── unit/domain/                  # Pure domain unit tests (Yusif)
+│   ├── test_core_api.py              # Core Auth, RBAC, CORS, Tournament & Team API tests
+│   ├── test_matches_api.py           # Bracket generation & match query API tests
+│   ├── unit/domain/                  # Pure domain unit & property-based tests (Yusif)
 │   ├── integration/                  # API + DB integration tests (Tural)
 │   └── regression/                   # Bracket & edge-case regression tests (Tural)
 ├── docs/
-│   ├── BLUEPRINT.md                  # Full course & architecture blueprint
+│   ├── BLUEPRINT.md                  # Full architecture & technical blueprint
 │   ├── assets/banner.png             # Repository header banner
 │   └── uml/                          # 7 UML diagrams (Danil)
+├── alembic.ini                       # Alembic migration configuration
 ├── PROJECT_SPEC.md                   # Locked contracts & constants
 ├── TEAM_ROLES.md                     # Team ownership & 10-day roadmap
-├── YUSIF_TASKS.md                    # Domain engine step-by-step guide
 ├── requirements.txt
 └── requirements-dev.txt
 ```
@@ -130,7 +172,8 @@ All application endpoints live under `/api/v1`. Interactive documentation is ava
 | **Users** | `GET /api/v1/users/me`, `PATCH /users/me`, `GET /admin/users` | Auth / Admin | Implemented |
 | **Tournaments** | `POST /api/v1/tournaments`, `GET`, `GET /{id}`, `PATCH /{id}`, `POST /{id}/cancel` | Organizer / Public | Implemented |
 | **Teams** | `POST /api/v1/tournaments/{id}/teams`, `GET`, `GET /teams/{id}`, `PATCH /teams/{id}` | Captain / Public | Implemented |
-| **Brackets & Results** | `POST /tournaments/{id}/generate`, `POST/PATCH /matches/{id}/result`, `GET /standings`, `GET /bracket` | Organizer / Public | Planned |
+| **Brackets & Matches** | `POST /api/v1/tournaments/{id}/generate`, `GET /tournaments/{id}/matches`, `GET /matches/{id}` | Organizer / Public | Implemented |
+| **Results & Standings** | `POST/PATCH /api/v1/matches/{id}/result`, `GET /tournaments/{id}/standings`, `GET /tournaments/{id}/bracket` | Organizer / Public | Planned |
 | **Simulation** | `POST /api/v1/tournaments/{id}/simulation`, `GET /simulation` | Auth / Public | Planned (Should-have) |
 
 ---
@@ -156,19 +199,20 @@ python -m venv .venv
 ```powershell
 .\.venv\Scripts\Activate.ps1
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-Copy-Item .env.example .env
 ```
 
 **macOS / Linux:**
 ```bash
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-cp .env.example .env
 ```
 
-### 3. Run the API Server
+Create a local `.env` file in the repository root with `DATABASE_URL`, `SECRET_KEY`, and `CORS_ORIGINS` (see [app/core/config.py](./app/core/config.py) for defaults).
+
+### 3. Apply Database Migrations & Run the API Server
 
 ```bash
+python -m alembic upgrade head
 python -m uvicorn app.main:app --reload
 ```
 - Health check: `http://127.0.0.1:8000/health`
@@ -178,22 +222,22 @@ python -m uvicorn app.main:app --reload
 
 ```bash
 python -m pytest -v
-python -m ruff check app tests
+python -m ruff check app tests migrations
 ```
 
 ---
 
-## 🎓 Software Engineering Course Mapping (LC01–LC12)
+## 🛠 Engineering Practices & Technical Highlights
 
-| Topic | Implementation in TourneyHub |
+| Area | Implementation in TourneyHub |
 |---|---|
-| **LC01–LC06** | SRS, MoSCoW backlog, sprint plan, risk register, and 7 UML diagrams in `docs/uml/` |
-| **LC07 (OOP & Patterns)** | Strategy, Factory, Observer, Command (`ReportResult` + undo), Decorator (cached standings), Singleton, SRP & OCP |
-| **LC08 (Functional / Monads)** | `Either` (bracket & simulation validation), `Maybe` (optional winner/next match), `Writer` (audit trail), `List` (`bind` for Round Robin pairs) |
-| **LC09 (Testing)** | `pytest` unit, **property-based**, integration, and edge-case regression suites + coverage, defect reports & **defect density** |
-| **LC10 (VCS & CI)** | Feature branches, Pull Request reviews, release stages (`alpha`, `beta`, `RC`, `1.0`), pinned dependencies, GitHub Actions CI (`pytest` + `ruff`) |
-| **LC11 (Refactoring)** | Documented `BracketService` refactoring (`18c71aa` → `BracketStrategy` + `BracketFactory`) with code smells & maintainability metrics |
-| **LC12 (Deployment & Ops)** | Docker Compose (`api`, `db`, `nginx`, `prometheus`, `grafana`, simulation `worker`), `local`/`staging`/`production` envs, blue-green/canary release with rollback |
+| **Specifications & UML** | SRS, MoSCoW backlog, sprint plan, risk register, and 7 UML diagrams in `docs/uml/` |
+| **OOP & Design Patterns** | Strategy, Factory, Observer, Command (`ReportResult` + undo), Decorator (cached standings), Singleton, SRP & OCP |
+| **Functional Error Handling** | Monads in `app/domain/monads/`: `Either` (bracket & simulation validation), `Maybe` (optional winner/next match), `Writer` (audit trail), `List` (`bind` for Round Robin pairs) |
+| **Testing & Quality** | `pytest` unit, **property-based**, integration, and edge-case regression suites + coverage, defect reports & **defect density** |
+| **Version Control & CI** | Protected `main`, feature branches, Pull Request reviews, release stages (`alpha`, `beta`, `RC`, `1.0`), pinned dependencies, GitHub Actions CI (`pytest` + `ruff`) |
+| **Refactoring** | Documented `BracketService` refactoring (`18c71aa` → `BracketStrategy` + `BracketFactory`) with code smells & maintainability metrics |
+| **Deployment & Ops** | Docker Compose (`api`, `db`, `nginx`, `prometheus`, `grafana`, simulation `worker`), `local`/`staging`/`production` envs, blue-green/canary release with rollback |
 
 ---
 

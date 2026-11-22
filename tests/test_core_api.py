@@ -205,3 +205,16 @@ def test_tournament_and_team_registration_flow(client: TestClient) -> None:
     )
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "cancelled"
+
+
+def test_cors_preflight_allows_react_frontend(client: TestClient) -> None:
+    """CORS preflight requests from local React/Vite origins are permitted."""
+    res = client.options(
+        "/api/v1/tournaments",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers["access-control-allow-origin"] == "http://localhost:5173"

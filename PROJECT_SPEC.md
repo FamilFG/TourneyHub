@@ -74,7 +74,7 @@ All layers (Domain, Database Models, Pydantic Schemas, API, Frontend, Tests) **m
 
 Yusif owns the **pure Python tournament engine**.
 
-### Strict Architectural Rule (LC07 / Clean Architecture)
+### Strict Architectural Rule (Clean Architecture)
 Files inside `app/domain/` **MUST NEVER import** `fastapi`, `sqlalchemy`, `pydantic`, or HTTP/database objects. Use only the Python standard library (`dataclasses`, `enum`, `abc`, `random`, `typing`, `datetime`).
 
 This makes your code completely independent of the database and API — you can write and test 100% of your engine immediately using `pytest`.
@@ -108,7 +108,7 @@ Domain-specific exceptions (Famil's API layer catches these and maps them to HTT
 - `DrawNotAllowedError(DomainError)` (draw submitted for elimination match)
 - `MatchAlreadyCompletedError(DomainError)`
 
-#### 4. `app/domain/strategies/` (LC07 Strategy + LC11 Refactoring)
+#### 4. `app/domain/strategies/` (Strategy Pattern & Refactoring)
 - `bracket_strategy.py`:
   ```python
   class BracketStrategy(ABC):
@@ -128,8 +128,8 @@ Domain-specific exceptions (Famil's API layer catches these and maps them to HTT
 - `tie_breaker_strategy.py`, `goal_difference.py`, `head_to_head.py`:
   - `TieBreakerStrategy` interface + `GoalDifferenceTieBreaker` + `HeadToHeadTieBreaker`.
 
-#### 5. `app/domain/services/` (LC07 Factory, Observer, Decorator)
-- **LC11 Refactoring Requirement:**
+#### 5. `app/domain/services/` (Factory, Observer, Decorator)
+- **BracketService Refactoring:**
   1. Initial `BracketService` (`app/domain/services/bracket_service.py`) using `if format == ... / elif format == ...` directly inside `BracketService` is already saved at baseline commit `18c71aa`.
   2. In a follow-up PR, refactor `BracketService` to delegate to `BracketFactory.get_strategy(tournament_format)` + `BracketStrategy` subclasses (`RoundRobinStrategy`, `SingleEliminationStrategy`).
   3. Document identified code smells and before/after maintainability metrics (e.g., cyclomatic complexity, MTTR) in `docs/refactoring.md` with passing tests before and after.
@@ -142,17 +142,17 @@ Domain-specific exceptions (Famil's API layer catches these and maps them to HTT
   - `run(self, tournament: TournamentEntity, teams: list[TeamEntity], matches: list[MatchEntity], iterations: int = 10_000, rng: random.Random | None = None) -> dict[int, float]`
   - Pure Python, deterministic when passed `random.Random(seed)`, reuses bracket & tie-breaker strategies, returns win probability percentages summing to ~100%.
 
-#### 6. `app/domain/commands/report_result.py` (LC07 Command)
+#### 6. `app/domain/commands/report_result.py` (Command Pattern)
 - `ReportResultCommand`: encapsulates recording a match result (`execute()`) and undoing/correcting a previously reported result (`undo()`), returning updated match state + audit info so downstream standings/bracket matches can be recalculated safely.
 
-#### 7. `app/domain/monads/` (LC08 Functional Error Handling)
+#### 7. `app/domain/monads/` (Functional Error Handling)
 Keep these small, typed, and practical:
 - `either.py`: `Either[L, R]` (`Left(error)` / `Right(value)` with `map`, `bind`/`flat_map`, `is_right`) — used by bracket validation (`validate_participants` returning `Left(ValidationError)` or `Right(teams)`) and wrapping simulation requests that cannot run (e.g., no matches remaining or invalid bracket).
 - `maybe.py`: `Maybe[T]` (`Some(value)` / `Nothing()` with `map`, `bind`, `get_or_else`) — used for values that may not exist yet (tournament winner, team's next scheduled match).
 - `writer.py`: `Writer[T]` (`value` + `logs: list[str]` with `map`, `bind`) — used to accumulate an audit log during bracket generation, result entry, and result correction.
 - `list_monad.py`: `ListMonad[T]` (`bind` / `flat_map`) — used for Round Robin pair generation.
 
-#### 8. `tests/unit/domain/` (LC09)
+#### 8. `tests/unit/domain/` (Domain & Property-Based Tests)
 - Include **property-based tests** (using `hypothesis` or parametrized invariant checks across team counts `n`) verifying `n*(n-1)/2` Round Robin matches, `n-1` Single Elimination matches, and that no team plays twice in the same round.
 - `test_round_robin.py`: exact `n*(n-1)/2` match count, odd vs even team counts, no team plays twice in one round, `< 2` teams rejected.
 - `test_single_elimination.py`: `n-1` matches, power-of-two and non-power-of-two byes, winner progression.
@@ -168,15 +168,15 @@ Keep these small, typed, and practical:
 - All API endpoints live under `/api/v1` and their exact request/response JSON shapes are defined in [app/schemas/](./app/schemas/) and documented live at `/docs` (Swagger UI).
 - Authentication uses Bearer JWT (`Authorization: Bearer <token>`) returned by `POST /api/v1/auth/login`.
 - Never implement tournament rules, tie-breakers, or bracket generation in JavaScript/HTML — always send actions to the backend API and render what the backend returns.
-- Start with Jinja2 templates (served by FastAPI) + simple CSS/Bootstrap or HTMX unless agreed otherwise with Famil.
+- Build as a separate **React** application inside `app/frontend/` calling `/api/v1` (`CORSMiddleware` is already enabled in `app/main.py` and configurable via `CORS_ORIGINS` in `.env`).
 
 ### For Danil (`docs/` + `docs/uml/`)
-- Use Sections 1, 2, 5, 6, 9, 10, 11, and 18 of [README.md](./README.md) plus Section 2 of this spec as your source material.
+- Use Sections 1, 2, 5, 6, 9, 10, 11, and 18 of [docs/BLUEPRINT.md](./docs/BLUEPRINT.md) plus Section 2 of this spec as your source material.
 - Store all 7 UML diagrams as PlantUML (`.puml`) or Mermaid files in `docs/uml/` so they stay version-controlled in Git.
 - Ensure entity names and endpoints in your diagrams match [app/schemas/](./app/schemas/) and [app/infrastructure/database/models/](./app/infrastructure/database/models/).
 
 ### For Tural (`docker-compose.yml`, `infra/`, `.github/workflows/ci.yml`, `tests/`)
-- Start first with a minimal `docker-compose.yml` running PostgreSQL 16 matching `.env.example` (`POSTGRES_USER=tourneyhub`, `POSTGRES_PASSWORD=tourneyhub`, `POSTGRES_DB=tourneyhub`, port `5432`) and a `.github/workflows/ci.yml` running `ruff check app tests` and `pytest`.
+- Start first with a minimal `docker-compose.yml` running PostgreSQL 16 matching `.env` (`POSTGRES_USER=tourneyhub`, `POSTGRES_PASSWORD=tourneyhub`, `POSTGRES_DB=tourneyhub`, port `5432`) and a `.github/workflows/ci.yml` running `ruff check app tests migrations` and `pytest`.
 - Do not add Nginx, Prometheus, Grafana, or the separate simulation `worker` service until the core `api` + `db` containers and Must-have tests work reliably.
-- Once core containers are stable (**LC12**), add `local`/`staging`/`production` environment configurations, Nginx reverse-proxy routing supporting a **blue-green or canary release** of a new bracket algorithm version with rollback, Prometheus + Grafana tracking HTTP request count, latency, match results entered, and `simulation_duration_seconds`, and a separate simulation `worker` service.
-- Use `httpx` / FastAPI `TestClient` with a test database fixture in `tests/conftest.py` for integration and regression tests (including concurrent result updates returning `409 Conflict`), and save coverage, defect reports, and the **defect density** metric in `docs/reports/` (**LC09**).
+- Once core containers are stable, add `local`/`staging`/`production` environment configurations, Nginx reverse-proxy routing supporting a **blue-green or canary release** of a new bracket algorithm version with rollback, Prometheus + Grafana tracking HTTP request count, latency, match results entered, and `simulation_duration_seconds`, and a separate simulation `worker` service.
+- Use `httpx` / FastAPI `TestClient` with a test database fixture in `tests/conftest.py` for integration and regression tests (including concurrent result updates returning `409 Conflict`), and save coverage, defect reports, and the **defect density** metric in `docs/reports/`.
