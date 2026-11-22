@@ -2,7 +2,15 @@
 
 from fastapi import APIRouter
 
+from app.api.v1.endpoints import auth, teams, tournaments, users
+
 api_router = APIRouter()
 
-# Feature routers will be included here as endpoints are implemented, e.g.:
-# api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(users.router)
+api_router.include_router(
+    tournaments.router,
+    prefix="/tournaments",
+    tags=["tournaments"],
+)
+api_router.include_router(teams.router)
