@@ -66,7 +66,7 @@ All layers (Domain, Database Models, Pydantic Schemas, API, Frontend, Tests) **m
 - A tournament needs at least **2 teams** before bracket generation.
 - A team cannot be registered twice in the same tournament (enforced in DB via `(tournament_id, team_id)` primary key in `tournament_teams`).
 - A team must never appear twice in the same round.
-- `MatchModel.version` (starting at `1`, incremented on every update) supports optimistic locking for concurrent result updates.
+- `MatchModel.version` (starting at `1`, incremented on every update) enforces optimistic locking: `POST /matches/{id}/result` and `PATCH /matches/{id}/result` MUST verify the expected `version` and return `409 Conflict` on mismatch.
 
 ---
 
@@ -130,9 +130,9 @@ Domain-specific exceptions (Famil's API layer catches these and maps them to HTT
 
 #### 5. `app/domain/services/` (LC07 Factory, Observer, Decorator)
 - **LC11 Refactoring Requirement:**
-  1. First commit an initial `BracketService` (`app/domain/services/bracket_service.py`) using `if format == ... / elif format == ...` directly inside `BracketService` (tag or keep the commit hash!).
-  2. In a later PR, refactor `BracketService` to delegate to `BracketFactory.get_strategy(tournament_format)` + `BracketStrategy` subclasses (`RoundRobinStrategy`, `SingleEliminationStrategy`).
-  3. Document the before/after code smell and maintainability improvement in `docs/refactoring.md` with passing tests before and after.
+  1. Initial `BracketService` (`app/domain/services/bracket_service.py`) using `if format == ... / elif format == ...` directly inside `BracketService` is already saved at baseline commit `18c71aa`.
+  2. In a follow-up PR, refactor `BracketService` to delegate to `BracketFactory.get_strategy(tournament_format)` + `BracketStrategy` subclasses (`RoundRobinStrategy`, `SingleEliminationStrategy`).
+  3. Document identified code smells and before/after maintainability metrics (e.g., cyclomatic complexity, MTTR) in `docs/refactoring.md` with passing tests before and after.
 - `standings_service.py` -> `StandingsService`:
   - `calculate(self, teams: list[TeamEntity], matches: list[MatchEntity], tie_breakers: list[TieBreakerStrategy] | None = None) -> list[StandingEntity]`
   - Must be deterministic for identical inputs.
@@ -147,16 +147,18 @@ Domain-specific exceptions (Famil's API layer catches these and maps them to HTT
 
 #### 7. `app/domain/monads/` (LC08 Functional Error Handling)
 Keep these small, typed, and practical:
-- `either.py`: `Either[L, R]` (`Left(error)` / `Right(value)` with `map`, `bind`/`flat_map`, `is_right`) — used by bracket validation (`validate_participants` returning `Left(ValidationError)` or `Right(teams)`).
+- `either.py`: `Either[L, R]` (`Left(error)` / `Right(value)` with `map`, `bind`/`flat_map`, `is_right`) — used by bracket validation (`validate_participants` returning `Left(ValidationError)` or `Right(teams)`) and wrapping simulation requests that cannot run (e.g., no matches remaining or invalid bracket).
 - `maybe.py`: `Maybe[T]` (`Some(value)` / `Nothing()` with `map`, `bind`, `get_or_else`) — used for values that may not exist yet (tournament winner, team's next scheduled match).
 - `writer.py`: `Writer[T]` (`value` + `logs: list[str]` with `map`, `bind`) — used to accumulate an audit log during bracket generation, result entry, and result correction.
+- `list_monad.py`: `ListMonad[T]` (`bind` / `flat_map`) — used for Round Robin pair generation.
 
 #### 8. `tests/unit/domain/` (LC09)
+- Include **property-based tests** (using `hypothesis` or parametrized invariant checks across team counts `n`) verifying `n*(n-1)/2` Round Robin matches, `n-1` Single Elimination matches, and that no team plays twice in the same round.
 - `test_round_robin.py`: exact `n*(n-1)/2` match count, odd vs even team counts, no team plays twice in one round, `< 2` teams rejected.
 - `test_single_elimination.py`: `n-1` matches, power-of-two and non-power-of-two byes, winner progression.
 - `test_standings.py`: points math, goal difference & head-to-head tie-breakers, determinism, result correction/undo.
-- `test_monads_and_patterns.py`: `Either`, `Maybe`, `Writer`, `ReportResultCommand`, `Observer`, `CachedStandingsService`.
-- `test_simulation.py` *(Should-have)*: fixed seed reproducibility, probabilities sum to ~100%, finished tournament gives winner 100%.
+- `test_monads_and_patterns.py`: `Either`, `Maybe`, `Writer`, `ListMonad` (`bind`), `ReportResultCommand`, `Observer`, `CachedStandingsService`.
+- `test_simulation.py` *(Should-have)*: fixed seed reproducibility, probabilities sum to ~100%, finished tournament gives winner 100%, convergence with larger `N`.
 
 ---
 
@@ -175,5 +177,6 @@ Keep these small, typed, and practical:
 
 ### For Tural (`docker-compose.yml`, `infra/`, `.github/workflows/ci.yml`, `tests/`)
 - Start first with a minimal `docker-compose.yml` running PostgreSQL 16 matching `.env.example` (`POSTGRES_USER=tourneyhub`, `POSTGRES_PASSWORD=tourneyhub`, `POSTGRES_DB=tourneyhub`, port `5432`) and a `.github/workflows/ci.yml` running `ruff check app tests` and `pytest`.
-- Do not add Nginx, Prometheus, or Grafana until the core `api` + `db` containers and Must-have tests work reliably.
-- Use `httpx` / FastAPI `TestClient` with a test database fixture in `tests/conftest.py` for integration and regression tests.
+- Do not add Nginx, Prometheus, Grafana, or the separate simulation `worker` service until the core `api` + `db` containers and Must-have tests work reliably.
+- Once core containers are stable (**LC12**), add `local`/`staging`/`production` environment configurations, Nginx reverse-proxy routing supporting a **blue-green or canary release** of a new bracket algorithm version with rollback, Prometheus + Grafana tracking HTTP request count, latency, match results entered, and `simulation_duration_seconds`, and a separate simulation `worker` service.
+- Use `httpx` / FastAPI `TestClient` with a test database fixture in `tests/conftest.py` for integration and regression tests (including concurrent result updates returning `409 Conflict`), and save coverage, defect reports, and the **defect density** metric in `docs/reports/` (**LC09**).
