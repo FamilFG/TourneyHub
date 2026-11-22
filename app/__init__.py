@@ -1,0 +1,1 @@
+"""TourneyHub application package."""
