@@ -6,6 +6,7 @@ from app.schemas.match import (
     MatchResponse,
     MatchResultCorrection,
     MatchResultCreate,
+    MatchResultResponse,
     RoundResponse,
 )
 from app.schemas.standing import StandingResponse
@@ -23,6 +24,7 @@ __all__ = [
     "MatchResponse",
     "MatchResultCorrection",
     "MatchResultCreate",
+    "MatchResultResponse",
     "RegisterRequest",
     "RoundResponse",
     "StandingResponse",

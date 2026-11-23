@@ -35,7 +35,7 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 - [x] Define Pydantic request/response schemas (`app/schemas/`).
 - [x] Implement Auth & Users endpoints (`/auth/register`, `/auth/login`, `/auth/me`, `/users/me`, `/admin/users`) with JWT and RBAC for all 4 roles (`Organizer`, `Team Captain`, `Spectator`, `Admin`).
 - [x] Implement Tournaments, Teams, Bracket Generation, and Match query endpoints (`/tournaments`, `/tournaments/{id}/teams`, `/tournaments/{id}/generate`, `/tournaments/{id}/matches`, `/matches/{id}`).
-- [ ] Wire remaining `app/application/use_cases/` and endpoints (`/matches/{id}/result` POST & PATCH with transactions, optimistic locking via `MatchModel.version` returning `409 Conflict` on concurrent updates, `Writer` monad audit trail exposure, `/tournaments/{id}/standings`, and `/tournaments/{id}/bracket`).
+- [x] Wire remaining `app/application/use_cases/` and endpoints (`/matches/{id}/result` POST & PATCH with transactions, optimistic locking via `MatchModel.version` returning `409 Conflict` on concurrent updates, `Writer` monad audit trail exposure, `/tournaments/{id}/standings`, and `/tournaments/{id}/bracket`).
 - [ ] Optional (Should-have): add `/tournaments/{id}/simulation` endpoints returning team win/advancement probabilities, per-match probability history (for the chart), and seeded reproducibility.
 - [ ] Review and merge team Pull Requests into `main`, and manage release stages via Git tags & GitHub Releases (`v0.1.0-alpha` published; next: `v0.2.0-beta`, `v0.9.0-rc1`, `v1.0.0`).
 

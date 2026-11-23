@@ -1,6 +1,6 @@
 """Database repository for rounds and matches."""
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.domain.entities import RoundEntity
@@ -38,7 +38,10 @@ class MatchRepository:
             .where(RoundModel.tournament_id == tournament_id)
             .order_by(RoundModel.round_number)
         )
-        return list(self.db.scalars(stmt))
+        rounds = list(self.db.scalars(stmt))
+        for round_row in rounds:
+            round_row.matches.sort(key=lambda m: m.id)
+        return rounds
 
     def has_rounds(self, tournament_id: int) -> bool:
         """Return True if rounds have already been generated for the tournament."""
@@ -53,8 +56,9 @@ class MatchRepository:
         self,
         tournament: TournamentModel,
         generated_rounds: list[RoundEntity],
+        commit: bool = True,
     ) -> list[RoundModel]:
-        """Persist generated rounds/matches atomically and mark tournament seeded."""
+        """Persist generated rounds/matches and mark tournament seeded."""
         try:
             for round_entity in generated_rounds:
                 round_model = RoundModel(
@@ -79,10 +83,43 @@ class MatchRepository:
                     self.db.add(match_model)
 
             tournament.status = "seeded"
-            self.db.commit()
-            self.db.refresh(tournament)
+            self.db.flush()
+            if commit:
+                self.db.commit()
+                self.db.refresh(tournament)
         except Exception:
             self.db.rollback()
             raise
 
         return self.list_rounds_with_matches(tournament.id)
+
+    def update_result_optimistic(
+        self,
+        match: MatchModel,
+        expected_version: int,
+        home_score: int | None,
+        away_score: int | None,
+        status: str,
+        winner_id: int | None,
+    ) -> bool:
+        """Atomically update match result only if its version matches expected_version."""
+        stmt = (
+            update(MatchModel)
+            .where(
+                MatchModel.id == match.id,
+                MatchModel.version == expected_version,
+            )
+            .values(
+                home_score=home_score,
+                away_score=away_score,
+                status=status,
+                winner_id=winner_id,
+                version=expected_version + 1,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        result = self.db.execute(stmt)
+        if result.rowcount != 1:
+            return False
+        self.db.expire(match)
+        return True
