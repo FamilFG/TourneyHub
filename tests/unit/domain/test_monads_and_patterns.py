@@ -10,7 +10,7 @@ from app.domain.exceptions import (
     InvalidStateTransitionError,
     ValidationError,
 )
-from app.domain.monads import Left, Nothing, Right, Some, Writer
+from app.domain.monads import Left, ListMonad, Nothing, Right, Some, Writer
 from app.domain.services.tournament_service import (
     BracketProgressionObserver,
     StandingsObserver,
@@ -141,3 +141,15 @@ def test_monad_writer():
 
     assert step2.value == 20
     assert step2.logs == ["initialized", "started tournament", "doubled points"]
+
+
+def test_monad_list():
+    monad = ListMonad([1, 2, 3])
+    #map: double each item
+    doubled = monad.map(lambda x: x * 2)
+    assert doubled.to_list() == [2, 4, 6]
+
+    #bind: pair each team with an opponent (Cartesian product)
+    pairs = monad.bind(lambda x: ListMonad([f"Team {x} vs Team {y}" for y in [4, 5]]))
+    assert len(pairs.to_list()) == 6
+    assert pairs.to_list()[0] == "Team 1 vs Team 4"
