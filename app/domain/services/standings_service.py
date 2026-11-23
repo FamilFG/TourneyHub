@@ -1,5 +1,8 @@
 """Standings calculation service and caching decorator."""
 
+from collections import defaultdict
+from typing import Any
+
 from app.domain.entities import MatchEntity, StandingEntity, TeamEntity
 from app.domain.enums import MatchStatus
 from app.domain.strategies.goal_difference import GoalDifferenceTieBreaker
@@ -8,43 +11,58 @@ from app.domain.strategies.tie_breaker_strategy import TieBreakerStrategy
 
 
 class StandingsService:
-    #computes round robin standings table according to locked rules
+    """Computes deterministic tournament standings using configurable tie-breakers."""
+
     def calculate(
         self,
         teams: list[TeamEntity],
         matches: list[MatchEntity],
         tie_breakers: list[TieBreakerStrategy] | None = None,
     ) -> list[StandingEntity]:
-        #initialize empty stats for all teams
         table: dict[int, StandingEntity] = {
             t.id: StandingEntity(team_id=t.id, team_name=t.name)
             for t in teams
         }
 
-        #process all completed matches
         for m in matches:
-            if m.status != MatchStatus.COMPLETED or m.is_bye:
+            if m.is_bye or m.status not in (MatchStatus.COMPLETED, MatchStatus.WALKOVER):
                 continue
-
             if m.home_team_id not in table or m.away_team_id not in table:
-                continue
-
-            if m.home_score is None or m.away_score is None:
                 continue
 
             home = table[m.home_team_id]
             away = table[m.away_team_id]
 
+            if m.status == MatchStatus.WALKOVER:
+                if m.winner_id not in (m.home_team_id, m.away_team_id):
+                    continue
+                home.played += 1
+                away.played += 1
+                if m.home_score is not None and m.away_score is not None:
+                    home.goals_for += m.home_score
+                    home.goals_against += m.away_score
+                    away.goals_for += m.away_score
+                    away.goals_against += m.home_score
+                if m.winner_id == m.home_team_id:
+                    home.wins += 1
+                    home.points += 3
+                    away.losses += 1
+                else:
+                    away.wins += 1
+                    away.points += 3
+                    home.losses += 1
+                continue
+
+            if m.home_score is None or m.away_score is None:
+                continue
+
             home.played += 1
             away.played += 1
-
             home.goals_for += m.home_score
             home.goals_against += m.away_score
-
             away.goals_for += m.away_score
             away.goals_against += m.home_score
 
-            #win = 3 pts, draw = 1 pt, loss = 0 pts
             if m.home_score > m.away_score:
                 home.wins += 1
                 home.points += 3
@@ -59,45 +77,76 @@ class StandingsService:
                 away.draws += 1
                 away.points += 1
 
-        #calculate goal difference for all
         for s in table.values():
             s.goal_difference = s.goals_for - s.goals_against
 
-        #default tie breakers if not passed: goal difference then head to head
-        gd_strategy = GoalDifferenceTieBreaker()
-        h2h_strategy = HeadToHeadTieBreaker()
+        active_tie_breakers: list[TieBreakerStrategy] = (
+            tie_breakers
+            if tie_breakers is not None
+            else [GoalDifferenceTieBreaker(), HeadToHeadTieBreaker()]
+        )
 
-        standings_list = list(table.values())
+        # Group by primary points first, then refine tied groups sequentially.
+        points_buckets: dict[int, list[StandingEntity]] = defaultdict(list)
+        for item in table.values():
+            points_buckets[item.points].append(item)
 
-        #deterministic sorting order:
-        #1. points (descending)
-        #2. goal difference (descending)
-        #3. head-to-head points and gd (descending)
-        #4. goals for (descending)
-        #5. team name (alphabetical ascending fallback for 100% determinism)
-        def sort_key(item: StandingEntity):
-            h2h_pts, h2h_gd = h2h_strategy.sort_key(item, matches)
-            return (
-                -item.points,
-                -gd_strategy.sort_key(item, matches),
-                -h2h_pts,
-                -h2h_gd,
-                -item.goals_for,
-                item.team_name,
+        ordered: list[StandingEntity] = []
+        for pts in sorted(points_buckets.keys(), reverse=True):
+            ordered.extend(
+                self._refine_tied_group(
+                    points_buckets[pts],
+                    matches,
+                    active_tie_breakers,
+                    tb_index=0,
+                )
             )
 
-        standings_list.sort(key=sort_key)
+        for idx, standing in enumerate(ordered):
+            standing.position = idx + 1
 
-        #assign position 1, 2, 3...
-        for idx, s in enumerate(standings_list):
-            s.position = idx + 1
+        return ordered
 
-        return standings_list
+    def _refine_tied_group(
+        self,
+        group: list[StandingEntity],
+        matches: list[MatchEntity],
+        tie_breakers: list[TieBreakerStrategy],
+        tb_index: int,
+    ) -> list[StandingEntity]:
+        if len(group) <= 1:
+            return group
+        if tb_index >= len(tie_breakers):
+            return sorted(group, key=lambda item: (-item.goals_for, item.team_name))
+
+        strategy = tie_breakers[tb_index]
+        tied_ids = {item.team_id for item in group}
+        buckets: dict[Any, list[StandingEntity]] = defaultdict(list)
+
+        for item in group:
+            if isinstance(strategy, HeadToHeadTieBreaker):
+                key = strategy.sort_key(item, matches, tied_team_ids=tied_ids)
+            else:
+                key = strategy.sort_key(item, matches)
+            buckets[key].append(item)
+
+        refined: list[StandingEntity] = []
+        for key in sorted(buckets.keys(), reverse=True):
+            refined.extend(
+                self._refine_tied_group(
+                    buckets[key],
+                    matches,
+                    tie_breakers,
+                    tb_index + 1,
+                )
+            )
+        return refined
 
 
 class CachedStandingsService:
-    #decorator pattern: wraps StandingsService to cache results until matches change
-    def __init__(self, inner: StandingsService):
+    """Decorator wrapping StandingsService to cache standings for identical inputs."""
+
+    def __init__(self, inner: StandingsService) -> None:
         self._inner = inner
         self._cache: dict[str, list[StandingEntity]] = {}
 
@@ -107,15 +156,19 @@ class CachedStandingsService:
         matches: list[MatchEntity],
         tie_breakers: list[TieBreakerStrategy] | None = None,
     ) -> list[StandingEntity]:
-        #build cache key from match ids, statuses, and scores
-        key_parts = [
-            f"{m.id}_{m.status}_{m.home_score}_{m.away_score}"
+        team_sig = ",".join(str(t.id) for t in sorted(teams, key=lambda t: t.id))
+        tb_sig = (
+            ",".join(type(tb).__name__ for tb in tie_breakers)
+            if tie_breakers is not None
+            else "default"
+        )
+        match_sig = ":".join(
+            f"{m.id}_{m.status}_{m.home_score}_{m.away_score}_{m.winner_id}"
             for m in matches
-        ]
-        cache_key = ":".join(key_parts)
+        )
+        cache_key = f"{team_sig}|{tb_sig}|{match_sig}"
 
         if cache_key in self._cache:
-            #return cached result
             return self._cache[cache_key]
 
         result = self._inner.calculate(teams, matches, tie_breakers)

@@ -249,10 +249,11 @@ def test_generate_bracket_permissions_and_edge_cases(client: TestClient) -> None
         ["Alpha", "Beta"],
         tournament_format="double_elimination",
     )
-    unsupported = client.post(
+    double_elim_res = client.post(
         f"/api/v1/tournaments/{double_elim_id}/generate",
         headers=org_headers,
     )
-    assert unsupported.status_code == 400
+    assert double_elim_res.status_code == 201
+    assert len(double_elim_res.json()["rounds"]) >= 2
 
     assert client.get("/api/v1/matches/9999").status_code == 404

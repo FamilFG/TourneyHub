@@ -49,20 +49,20 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 - [x] Define domain entities (`UserEntity`, `TeamEntity`, `MatchEntity`, `RoundEntity`, `StandingEntity`, `TournamentEntity`), domain exceptions (`exceptions.py`), and enums (`roles.py`, `tournament_status.py`, `match_status.py`, `tournament_format.py`).
 - [x] Implement initial `BracketService` with simple `if format == ...` branching (preserved at baseline commit `18c71aa`).
 - [x] Implement `RoundRobinStrategy` (supporting even and odd team counts with byes, ensuring `n*(n-1)/2` matches and no team playing twice in the same round).
-- [ ] Implement `SingleEliminationStrategy` (supporting power-of-two brackets and byes for non-power-of-two counts, `n-1` total matches).
-- [ ] Refactor `BracketService` into **Strategy + Factory** patterns (`BracketStrategy` interface + concrete strategies + factory selection) from the saved `if/elif` baseline commit (`18c71aa`) and document code smells plus before/after maintainability metrics (e.g., cyclomatic complexity, MTTR) in `docs/refactoring.md`.
-- [ ] Implement `StandingsService` with deterministic tie-breaker strategies (`goal_difference.py`, `head_to_head.py`).
-- [ ] Implement remaining OOP Design Patterns where they solve real problems:
+- [x] Implement `SingleEliminationStrategy` (supporting power-of-two brackets and byes for non-power-of-two counts, `n-1` total matches).
+- [x] Refactor `BracketService` into **Strategy + Factory** patterns (`BracketStrategy` interface + concrete strategies + factory selection) from the saved `if/elif` baseline commit (`18c71aa`) and document code smells plus before/after maintainability metrics (e.g., cyclomatic complexity, MTTR) in `docs/refactoring.md`.
+- [x] Implement `StandingsService` with deterministic tie-breaker strategies (`goal_difference.py`, `head_to_head.py`).
+- [x] Implement remaining OOP Design Patterns where they solve real problems:
   - **Command:** `ReportResult` (`app/domain/commands/report_result.py`) supporting result entry and correction/undo.
   - **Observer:** automatic standings/bracket progression updates triggered when a match result is recorded.
   - **Decorator:** caching wrapper around `StandingsService`.
-- [ ] Implement functional error handling / monads (`app/domain/monads/`):
+- [x] Implement functional error handling / monads (`app/domain/monads/`):
   - `Either` (bracket validation returning error or valid bracket, and wrapping simulation requests that cannot run).
   - `Maybe` (optional values such as tournament winner or next match).
   - `Writer` (audit trail for draw, result entry, and result correction).
   - `List` (`bind`) for Round Robin pair generation.
-- [ ] Write thorough unit and **property-based tests** (e.g., `hypothesis` or parametrized property checks: `n*(n-1)/2` Round Robin matches, `n-1` Single Elimination matches, no team plays twice in the same round) in `tests/unit/domain/` covering Round Robin, Single Elimination, byes, standings, tie-breakers, and result correction.
-- [ ] Optional (Should-have): implement `DoubleEliminationStrategy` and the seeded **Monte Carlo probability simulator** (`simulation_service.py` + `test_simulation.py`).
+- [x] Write thorough unit and **property-based tests** (e.g., `hypothesis` or parametrized property checks: `n*(n-1)/2` Round Robin matches, `n-1` Single Elimination matches, no team plays twice in the same round) in `tests/unit/domain/` covering Round Robin, Single Elimination, byes, standings, tie-breakers, and result correction.
+- [x] Optional (Should-have): implement `DoubleEliminationStrategy` and the seeded **Monte Carlo probability simulator** (`simulation_service.py` + `test_simulation.py`).
 
 ---
 
