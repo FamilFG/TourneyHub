@@ -1,26 +1,21 @@
-"""Initial baseline bracket service for LC11 refactoring demo."""
+"""Bracket service refactored to use Strategy and Factory patterns (LC11)."""
 
-from app.domain.entities import TeamEntity, RoundEntity
+from app.domain.entities import RoundEntity, TeamEntity
 from app.domain.enums import TournamentFormat
 from app.domain.exceptions import ValidationError
-from app.domain.strategies.round_robin import RoundRobinStrategy
-from app.domain.strategies.single_elimination import SingleEliminationStrategy
+from app.domain.services.bracket_factory import BracketFactory
 
 
 class BracketService:
-    #initial version using if/elif branching
-    #we will refactor this to strategy+factory pattern later for LC11
+    #refactored from if/elif branching to strategy+factory pattern
+    def __init__(self, factory: type[BracketFactory] = BracketFactory):
+        self._factory = factory
+
     def generate(self, tournament_format: TournamentFormat, teams: list[TeamEntity]) -> list[RoundEntity]:
         #validate teams exist
         if not teams or len(teams) < 2:
             raise ValidationError("at least 2 teams are required")
 
-        #simple branching for now
-        if tournament_format == TournamentFormat.ROUND_ROBIN:
-            strategy = RoundRobinStrategy()
-            return strategy.generate(teams)
-        elif tournament_format == TournamentFormat.SINGLE_ELIMINATION:
-            strategy = SingleEliminationStrategy()
-            return strategy.generate(teams)
-        else:
-            raise ValidationError(f"unsupported tournament format: {tournament_format}")
+        #get strategy from factory without hardcoded if/elif chains in this service
+        strategy = self._factory.get_strategy(tournament_format)
+        return strategy.generate(teams)

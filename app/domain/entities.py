@@ -1,10 +1,11 @@
 """Pure Python domain entities."""
 
 from dataclasses import dataclass
+
+from app.domain.enums.match_status import MatchStatus
 from app.domain.enums.roles import UserRole
 from app.domain.enums.tournament_format import TournamentFormat
 from app.domain.enums.tournament_status import TournamentStatus
-from app.domain.enums.match_status import MatchStatus
 
 
 @dataclass

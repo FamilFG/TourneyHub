@@ -1,11 +1,12 @@
 """Unit tests for single elimination knockout brackets."""
 
 import pytest
+
 from app.domain.entities import TeamEntity
-from app.domain.enums import TournamentFormat, MatchStatus
+from app.domain.enums import MatchStatus, TournamentFormat
 from app.domain.exceptions import ValidationError
-from app.domain.strategies.single_elimination import SingleEliminationStrategy
 from app.domain.services.bracket_service import BracketService
+from app.domain.strategies.single_elimination import SingleEliminationStrategy
 
 
 def test_single_elimination_power_of_two():

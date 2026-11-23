@@ -1,11 +1,12 @@
 """Unit tests for round robin scheduling."""
 
 import pytest
+
 from app.domain.entities import TeamEntity
 from app.domain.enums import TournamentFormat
 from app.domain.exceptions import ValidationError
-from app.domain.strategies.round_robin import RoundRobinStrategy
 from app.domain.services.bracket_service import BracketService
+from app.domain.strategies.round_robin import RoundRobinStrategy
 
 
 def test_round_robin_even_teams():

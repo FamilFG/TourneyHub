@@ -1,9 +1,10 @@
 """Base unit tests for core domain entities and enums."""
 
 import pytest
-from app.domain.enums import UserRole, TournamentFormat, TournamentStatus, MatchStatus
-from app.domain.entities import TeamEntity, MatchEntity, StandingEntity
-from app.domain.exceptions import ValidationError, DrawNotAllowedError
+
+from app.domain.entities import MatchEntity, StandingEntity, TeamEntity
+from app.domain.enums import MatchStatus, TournamentFormat, TournamentStatus, UserRole
+from app.domain.exceptions import DrawNotAllowedError, ValidationError
 
 
 def test_user_and_tournament_enums():
