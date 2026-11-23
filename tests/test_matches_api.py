@@ -236,10 +236,23 @@ def test_generate_bracket_permissions_and_edge_cases(client: TestClient) -> None
         ["East", "West"],
         tournament_format="single_elimination",
     )
-    not_impl = client.post(
+    single_elim_res = client.post(
         f"/api/v1/tournaments/{single_elim_id}/generate",
         headers=org_headers,
     )
-    assert not_impl.status_code == 501
+    assert single_elim_res.status_code == 201
+
+    double_elim_id = _create_tournament_with_teams(
+        client,
+        org_headers,
+        cap_headers,
+        ["Alpha", "Beta"],
+        tournament_format="double_elimination",
+    )
+    unsupported = client.post(
+        f"/api/v1/tournaments/{double_elim_id}/generate",
+        headers=org_headers,
+    )
+    assert unsupported.status_code == 400
 
     assert client.get("/api/v1/matches/9999").status_code == 404
