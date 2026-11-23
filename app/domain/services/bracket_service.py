@@ -4,6 +4,7 @@ from app.domain.entities import TeamEntity, RoundEntity
 from app.domain.enums import TournamentFormat
 from app.domain.exceptions import ValidationError
 from app.domain.strategies.round_robin import RoundRobinStrategy
+from app.domain.strategies.single_elimination import SingleEliminationStrategy
 
 
 class BracketService:
@@ -19,7 +20,7 @@ class BracketService:
             strategy = RoundRobinStrategy()
             return strategy.generate(teams)
         elif tournament_format == TournamentFormat.SINGLE_ELIMINATION:
-            #single elimination will be implemented in step 3
-            raise NotImplementedError("single elimination not implemented yet")
+            strategy = SingleEliminationStrategy()
+            return strategy.generate(teams)
         else:
             raise ValidationError(f"unsupported tournament format: {tournament_format}")
