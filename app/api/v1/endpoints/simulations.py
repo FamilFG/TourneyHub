@@ -1,0 +1,39 @@
+"""Monte Carlo tournament simulation endpoints."""
+
+from fastapi import APIRouter
+
+from app.api.deps import CurrentUser, DbSession, OptionalCurrentUser
+from app.application.use_cases.run_simulation import RunSimulationUseCase
+from app.schemas.simulation import SimulationResponse, SimulationRunRequest
+
+router = APIRouter()
+
+
+@router.post(
+    "/tournaments/{tournament_id}/simulation",
+    response_model=SimulationResponse,
+    tags=["simulations"],
+)
+def run_tournament_simulation(
+    tournament_id: int,
+    current_user: CurrentUser,
+    db: DbSession,
+    payload: SimulationRunRequest | None = None,
+) -> SimulationResponse:
+    """Run Monte Carlo win-probability simulations for a visible tournament."""
+    request_payload = payload if payload is not None else SimulationRunRequest()
+    return RunSimulationUseCase(db).run(tournament_id, request_payload, current_user)
+
+
+@router.get(
+    "/tournaments/{tournament_id}/simulation",
+    response_model=SimulationResponse,
+    tags=["simulations"],
+)
+def get_tournament_simulation(
+    tournament_id: int,
+    current_user: OptionalCurrentUser,
+    db: DbSession,
+) -> SimulationResponse:
+    """Return latest cached simulation results or compute defaults on cache miss."""
+    return RunSimulationUseCase(db).get_latest(tournament_id, current_user)
