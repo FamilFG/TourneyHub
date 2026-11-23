@@ -2,7 +2,15 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import auth, matches, standings, teams, tournaments, users
+from app.api.v1.endpoints import (
+    auth,
+    matches,
+    simulations,
+    standings,
+    teams,
+    tournaments,
+    users,
+)
 
 api_router = APIRouter()
 
@@ -16,3 +24,4 @@ api_router.include_router(
 api_router.include_router(teams.router)
 api_router.include_router(matches.router)
 api_router.include_router(standings.router)
+api_router.include_router(simulations.router)

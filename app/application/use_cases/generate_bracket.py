@@ -10,6 +10,7 @@ from app.domain.entities import TeamEntity
 from app.domain.enums import TournamentFormat
 from app.domain.exceptions import ValidationError
 from app.domain.services.bracket_service import BracketService
+from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.models.user_model import UserModel
 from app.infrastructure.repositories.match_repository import MatchRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
@@ -76,5 +77,6 @@ class GenerateBracketUseCase:
             commit=False,
         )
         sync_standings(self.db, tournament, teams, persisted_rounds, commit=True)
+        get_simulation_cache().invalidate(tournament.id, clear_history=True)
         self.db.refresh(tournament)
         return build_bracket_response(tournament, persisted_rounds)

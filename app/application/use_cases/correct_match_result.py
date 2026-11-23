@@ -10,8 +10,10 @@ from app.application.use_cases._match_sync import (
     sync_standings,
     validate_and_apply_result_command,
 )
+from app.core.metrics import get_metrics
 from app.core.permissions import ensure_tournament_owner_or_admin
 from app.domain.enums import TournamentFormat
+from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.models.round_model import RoundModel
 from app.infrastructure.database.models.user_model import UserModel
 from app.infrastructure.repositories.match_repository import MatchRepository
@@ -133,6 +135,9 @@ class CorrectMatchResultUseCase:
         except Exception:
             self.db.rollback()
             raise
+
+        get_simulation_cache().invalidate(tournament.id)
+        get_metrics().record_match_result("correct")
 
         return MatchResultResponse(
             match=MatchResponse.model_validate(match),

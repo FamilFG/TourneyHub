@@ -128,23 +128,27 @@ flowchart TB
 ```text
 Software-Engineering-Project/
 ├── app/
-│   ├── main.py                       # FastAPI entrypoint, CORS & /health probe
-│   ├── core/                         # Config, JWT security, RBAC & transition policies
+│   ├── main.py                       # FastAPI entrypoint, CORS, metrics & /health probe
+│   ├── core/                         # Config, logging, Prometheus metrics, JWT & RBAC
 │   ├── schemas/                      # Pydantic v2 request/response contracts
 │   ├── api/
 │   │   ├── deps.py                   # Auth, role & visibility dependencies
-│   │   └── v1/endpoints/             # auth, users, tournaments, teams, matches (+ standings/simulations)
+│   │   └── v1/endpoints/             # auth, users, tournaments, teams, matches, standings, simulations
 │   ├── application/
-│   │   └── use_cases/                # Use cases & orchestration (generate_bracket, etc.)
+│   │   └── use_cases/                # Use cases & orchestration (brackets, results, standings, simulation)
 │   ├── domain/                       # Pure Python tournament engine (Yusif)
 │   ├── infrastructure/
 │   │   ├── database/                 # SQLAlchemy 2.0 Base, session & 7 ORM tables
-│   │   └── repositories/             # User, Tournament, Team & Match repositories
+│   │   ├── repositories/             # User, Tournament, Team, Match & Standing repositories
+│   │   ├── cache/                    # Simulation cache with probability history
+│   │   └── workers/                  # Monte Carlo simulation worker
 │   └── frontend/                     # React Web UI (Kamran)
 ├── migrations/                       # Alembic schema migrations
 ├── tests/
 │   ├── test_core_api.py              # Core Auth, RBAC, CORS, Tournament & Team API tests
 │   ├── test_matches_api.py           # Bracket generation & match query API tests
+│   ├── test_results_and_standings_api.py  # Match results, optimistic locking, standings & bracket tests
+│   ├── test_simulation_and_metrics_api.py # Monte Carlo API, cache, history & /metrics tests
 │   ├── unit/domain/                  # Pure domain unit & property-based tests (Yusif)
 │   ├── integration/                  # API + DB integration tests (Tural)
 │   └── regression/                   # Bracket & edge-case regression tests (Tural)
@@ -167,14 +171,14 @@ All application endpoints live under `/api/v1`. Interactive documentation is ava
 
 | Area | Endpoint | Access | Status |
 |---|---|---|---|
-| **Health** | `GET /health` | Public | Implemented |
+| **Health & Metrics** | `GET /health`, `GET /metrics` | Public | Implemented |
 | **Auth** | `POST /api/v1/auth/register`, `POST /login`, `GET /me` | Public / Auth | Implemented |
 | **Users** | `GET /api/v1/users/me`, `PATCH /users/me`, `GET /admin/users` | Auth / Admin | Implemented |
 | **Tournaments** | `POST /api/v1/tournaments`, `GET`, `GET /{id}`, `PATCH /{id}`, `POST /{id}/cancel` | Organizer / Public | Implemented |
 | **Teams** | `POST /api/v1/tournaments/{id}/teams`, `GET`, `GET /teams/{id}`, `PATCH /teams/{id}` | Captain / Public | Implemented |
 | **Brackets & Matches** | `POST /api/v1/tournaments/{id}/generate`, `GET /tournaments/{id}/matches`, `GET /matches/{id}` | Organizer / Public | Implemented |
 | **Results & Standings** | `POST/PATCH /api/v1/matches/{id}/result`, `GET /tournaments/{id}/standings`, `GET /tournaments/{id}/bracket` | Organizer / Public | Implemented |
-| **Simulation** | `POST /api/v1/tournaments/{id}/simulation`, `GET /simulation` | Auth / Public | Planned (Should-have) |
+| **Simulation** | `POST /api/v1/tournaments/{id}/simulation`, `GET /simulation` | Auth / Public | Implemented |
 
 ---
 

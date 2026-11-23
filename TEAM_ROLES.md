@@ -27,16 +27,16 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 
 **Checklist:**
 - [x] Initialize repo skeleton (`requirements.txt`, `requirements-dev.txt`, `.gitignore`, package structure).
-- [x] Set up FastAPI entry point (`app/main.py`) with `/health` endpoint, `CORSMiddleware`, and router wiring (`app/api/v1/router.py`).
-- [x] Implement configuration & security (`app/core/config.py`, `security.py`, `permissions.py`).
+- [x] Set up FastAPI entry point (`app/main.py`) with `/health`, `/metrics` (Prometheus), `CORSMiddleware`, and router wiring (`app/api/v1/router.py`).
+- [x] Implement configuration, logging & security (`app/core/config.py`, `logging.py`, `metrics.py`, `security.py`, `permissions.py`).
 - [x] Implement SQLAlchemy base, session management, and models (`user`, `tournament`, `team`, `tournament_teams`, `match`, `round`, `standing`).
 - [x] Configure and generate Alembic database migrations (`alembic.ini`, `migrations/`).
-- [x] Implement repositories (`app/infrastructure/repositories/`: `user`, `tournament`, `team`, `match`) to decouple DB queries from application logic.
+- [x] Implement repositories (`app/infrastructure/repositories/`: `user`, `tournament`, `team`, `match`, `standing`) to decouple DB queries from application logic.
 - [x] Define Pydantic request/response schemas (`app/schemas/`).
 - [x] Implement Auth & Users endpoints (`/auth/register`, `/auth/login`, `/auth/me`, `/users/me`, `/admin/users`) with JWT and RBAC for all 4 roles (`Organizer`, `Team Captain`, `Spectator`, `Admin`).
 - [x] Implement Tournaments, Teams, Bracket Generation, and Match query endpoints (`/tournaments`, `/tournaments/{id}/teams`, `/tournaments/{id}/generate`, `/tournaments/{id}/matches`, `/matches/{id}`).
 - [x] Wire remaining `app/application/use_cases/` and endpoints (`/matches/{id}/result` POST & PATCH with transactions, optimistic locking via `MatchModel.version` returning `409 Conflict` on concurrent updates, `Writer` monad audit trail exposure, `/tournaments/{id}/standings`, and `/tournaments/{id}/bracket`).
-- [ ] Optional (Should-have): add `/tournaments/{id}/simulation` endpoints returning team win/advancement probabilities, per-match probability history (for the chart), and seeded reproducibility.
+- [x] Optional (Should-have): add `/tournaments/{id}/simulation` endpoints returning team win/advancement probabilities, per-match probability history (for the chart), cache invalidation, and seeded reproducibility.
 - [ ] Review and merge team Pull Requests into `main`, and manage release stages via Git tags & GitHub Releases (`v0.1.0-alpha` published; next: `v0.2.0-beta`, `v0.9.0-rc1`, `v1.0.0`).
 
 ---
