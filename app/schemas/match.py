@@ -68,3 +68,11 @@ class BracketResponse(BaseModel):
     format: TournamentFormatLiteral
     status: TournamentStatusLiteral
     rounds: list[RoundResponse]
+
+
+class MatchResultResponse(BaseModel):
+    """Response returned after reporting or correcting a match result."""
+
+    match: MatchResponse
+    tournament_status: TournamentStatusLiteral
+    audit_log: list[str]

@@ -173,7 +173,7 @@ All application endpoints live under `/api/v1`. Interactive documentation is ava
 | **Tournaments** | `POST /api/v1/tournaments`, `GET`, `GET /{id}`, `PATCH /{id}`, `POST /{id}/cancel` | Organizer / Public | Implemented |
 | **Teams** | `POST /api/v1/tournaments/{id}/teams`, `GET`, `GET /teams/{id}`, `PATCH /teams/{id}` | Captain / Public | Implemented |
 | **Brackets & Matches** | `POST /api/v1/tournaments/{id}/generate`, `GET /tournaments/{id}/matches`, `GET /matches/{id}` | Organizer / Public | Implemented |
-| **Results & Standings** | `POST/PATCH /api/v1/matches/{id}/result`, `GET /tournaments/{id}/standings`, `GET /tournaments/{id}/bracket` | Organizer / Public | Planned |
+| **Results & Standings** | `POST/PATCH /api/v1/matches/{id}/result`, `GET /tournaments/{id}/standings`, `GET /tournaments/{id}/bracket` | Organizer / Public | Implemented |
 | **Simulation** | `POST /api/v1/tournaments/{id}/simulation`, `GET /simulation` | Auth / Public | Planned (Should-have) |
 
 ---

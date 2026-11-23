@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_tournament_or_404
+from app.application.use_cases._match_sync import build_bracket_response, sync_standings
 from app.core.permissions import ensure_tournament_owner_or_admin
 from app.domain.entities import TeamEntity
 from app.domain.enums import TournamentFormat
@@ -12,7 +13,7 @@ from app.domain.services.bracket_service import BracketService
 from app.infrastructure.database.models.user_model import UserModel
 from app.infrastructure.repositories.match_repository import MatchRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
-from app.schemas.match import BracketResponse, MatchResponse, RoundResponse
+from app.schemas.match import BracketResponse
 
 
 class GenerateBracketUseCase:
@@ -72,25 +73,8 @@ class GenerateBracketUseCase:
         persisted_rounds = match_repo.save_generated_bracket(
             tournament,
             generated_rounds,
+            commit=False,
         )
-
-        round_responses = [
-            RoundResponse(
-                id=round_row.id,
-                tournament_id=round_row.tournament_id,
-                round_number=round_row.round_number,
-                name=round_row.name,
-                matches=[
-                    MatchResponse.model_validate(match)
-                    for match in sorted(round_row.matches, key=lambda m: m.id)
-                ],
-            )
-            for round_row in persisted_rounds
-        ]
-
-        return BracketResponse(
-            tournament_id=tournament.id,
-            format=tournament.format,
-            status=tournament.status,
-            rounds=round_responses,
-        )
+        sync_standings(self.db, tournament, teams, persisted_rounds, commit=True)
+        self.db.refresh(tournament)
+        return build_bracket_response(tournament, persisted_rounds)
