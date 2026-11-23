@@ -1,4 +1,4 @@
-"""Unit tests for Command pattern, Observer pattern, and Monads (LC07 & LC08)."""
+"""Unit tests for Command pattern, Observer pattern, and Monads."""
 
 import pytest
 

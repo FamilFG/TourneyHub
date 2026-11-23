@@ -3,48 +3,56 @@
 from app.domain.entities import MatchEntity, RoundEntity, TeamEntity
 from app.domain.enums import MatchStatus
 from app.domain.exceptions import ValidationError
+from app.domain.monads import ListMonad
 from app.domain.strategies.bracket_strategy import BracketStrategy
 
 
 class RoundRobinStrategy(BracketStrategy):
-    #generates round robin schedule using circle method
-    def generate(self, teams: list[TeamEntity]) -> list[RoundEntity]:
-        #must have at least 2 teams to play
+    """Generates round-robin schedules using the circle method (Berger rotation)."""
+
+    def _validate_teams(self, teams: list[TeamEntity]) -> list[int]:
         if len(teams) < 2:
             raise ValidationError("round robin needs at least 2 teams")
 
-        #make sure there are no duplicate teams
         team_ids = [t.id for t in teams]
         if len(team_ids) != len(set(team_ids)):
             raise ValidationError("duplicate teams found in tournament")
+        return team_ids
 
-        #copy list so we dont mutate original
+    def generate_pairings(self, teams: list[TeamEntity]) -> list[tuple[int, int]]:
+        """Generate all unique unordered team ID pairings via ListMonad.bind."""
+        team_ids = self._validate_teams(teams)
+        return (
+            ListMonad(list(enumerate(team_ids)))
+            .bind(
+                lambda item: ListMonad(
+                    [(item[1], other_id) for other_id in team_ids[item[0] + 1 :]]
+                )
+            )
+            .to_list()
+        )
+
+    def generate(self, teams: list[TeamEntity]) -> list[RoundEntity]:
+        self._validate_teams(teams)
+
         pool: list[TeamEntity | None] = list(teams)
-
-        #if odd number of teams add a bye dummy team
-        has_bye = len(pool) % 2 != 0
-        if has_bye:
+        if len(pool) % 2 != 0:
             pool.append(None)
 
         total_teams = len(pool)
         rounds_count = total_teams - 1
         matches_per_round = total_teams // 2
-
         rounds: list[RoundEntity] = []
 
-        #run circle rotation
         for round_idx in range(rounds_count):
             round_matches: list[MatchEntity] = []
 
             for match_idx in range(matches_per_round):
                 home = pool[match_idx]
                 away = pool[total_teams - 1 - match_idx]
-
-                #if one of them is the bye dummy, skip creating real match
                 if home is None or away is None:
                     continue
 
-                #alternate home and away so one team doesnt always play home
                 if round_idx % 2 == 1:
                     home, away = away, home
 
@@ -65,8 +73,6 @@ class RoundRobinStrategy(BracketStrategy):
                     matches=round_matches,
                 )
             )
-
-            #rotate all teams except the first one fixed at index 0
             pool = [pool[0]] + [pool[-1]] + pool[1:-1]
 
         return rounds
