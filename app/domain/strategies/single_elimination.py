@@ -1,12 +1,14 @@
 """Single elimination knockout tournament strategy."""
 
 import math
-from app.domain.entities import TeamEntity, RoundEntity, MatchEntity
+
+from app.domain.entities import MatchEntity, RoundEntity, TeamEntity
 from app.domain.enums import MatchStatus
 from app.domain.exceptions import ValidationError
+from app.domain.strategies.bracket_strategy import BracketStrategy
 
 
-class SingleEliminationStrategy:
+class SingleEliminationStrategy(BracketStrategy):
     #generates knockout bracket for single elimination
     def generate(self, teams: list[TeamEntity]) -> list[RoundEntity]:
         #knockout needs at least 2 teams
