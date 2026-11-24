@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-import app.infrastructure.database.models  # noqa: F401
+import app.infrastructure.database.models
 from app.core.metrics import get_metrics
 from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.base import Base

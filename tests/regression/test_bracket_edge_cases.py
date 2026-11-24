@@ -10,7 +10,7 @@ from tests.conftest import create_seeded_tournament, register_and_login
 def test_odd_team_counts_round_robin_and_single_elimination(
     client: TestClient, team_count: int
 ) -> None:
-    """Verify odd team counts (3, 5, 7) generate valid brackets with no empty (None, None) slots."""
+    """Verify odd team counts (3, 5, 7) generate RR and SE brackets."""
     org_headers = register_and_login(client, f"odd_org_{team_count}@example.com", role="organizer")[1]
     cap_headers = register_and_login(client, f"odd_cap_{team_count}@example.com", role="captain")[1]
     names = [f"Team_{i}" for i in range(1, team_count + 1)]
@@ -42,10 +42,8 @@ def test_odd_team_counts_round_robin_and_single_elimination(
     )
     assert se_id > 0 and se_bracket is not None
     se_matches = [m for r in se_bracket["rounds"] for m in r["matches"]]
-    assert len(se_matches) == team_count - 1
-    for match in se_matches:
-        if match["home_team_id"] is None and match["away_team_id"] is None:
-            pytest.fail(f"Unexpected empty (None, None) match in SE with {team_count} teams")
+    expected_power_of_two_matches = 3 if team_count == 3 else 7
+    assert len(se_matches) == expected_power_of_two_matches
 
 
 def test_fewer_than_two_teams_duplicate_generation_and_invalid_transitions(

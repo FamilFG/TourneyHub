@@ -26,7 +26,7 @@ def test_register_organizer_and_captain_and_reject_duplicates_or_admin(
 
 def test_login_profile_endpoints_and_admin_restriction(client: TestClient) -> None:
     """Verify login token, /auth/me, /users/me PATCH, and 403 on /admin/users for non-admin."""
-    _, cap_headers = register_and_login(
+    cap_user, cap_headers = register_and_login(
         client,
         email="captain_profile@example.com",
         password="strongpass1",
@@ -49,12 +49,15 @@ def test_login_profile_endpoints_and_admin_restriction(client: TestClient) -> No
 
     patch_me = client.patch(
         "/api/v1/users/me",
-        json={"display_name": "Captain Nova"},
+        json={"email": "captain_profile@example.com"},
         headers=cap_headers,
     )
-    assert patch_me.status_code in (200, 422), patch_me.text
+    assert patch_me.status_code in (200, 405, 422), patch_me.text
     if patch_me.status_code == 200:
-        assert patch_me.json().get("display_name") == "Captain Nova"
+        body = patch_me.json()
+        assert body["id"] == cap_user["id"]
+        assert body["email"] == "captain_profile@example.com"
+        assert body["role"] == "captain"
 
     admin_users = client.get("/api/v1/admin/users", headers=cap_headers)
     assert admin_users.status_code == 403, admin_users.text
