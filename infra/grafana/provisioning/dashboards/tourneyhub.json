@@ -1,0 +1,67 @@
+{
+  "title": "TourneyHub Observability",
+  "uid": "tourneyhub-main-dashboard",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP Request Rate (RPS)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(tourneyhub_http_requests_total[1m])) by (path)",
+          "legendFormat": "{{path}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Average HTTP Latency (ms)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1000 * (sum(rate(tourneyhub_http_request_duration_seconds_sum[1m])) / sum(rate(tourneyhub_http_request_duration_seconds_count[1m])))",
+          "legendFormat": "Avg Latency (ms)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Match Results Reported & Corrected",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(tourneyhub_matches_reported_total[1m])) by (action)",
+          "legendFormat": "{{action}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Monte Carlo Simulation Runs & Avg Duration (s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(tourneyhub_simulation_runs_total[1m])) by (format)",
+          "legendFormat": "Runs/s ({{format}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(tourneyhub_simulation_duration_seconds_sum[1m])) / sum(rate(tourneyhub_simulation_duration_seconds_count[1m]))",
+          "legendFormat": "Avg Duration (s)"
+        }
+      ]
+    }
+  ]
+}
