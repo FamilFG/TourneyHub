@@ -37,7 +37,8 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 - [x] Implement Tournaments, Teams, Bracket Generation, and Match query endpoints (`/tournaments`, `/tournaments/{id}/teams`, `/tournaments/{id}/generate`, `/tournaments/{id}/matches`, `/matches/{id}`).
 - [x] Wire remaining `app/application/use_cases/` and endpoints (`/matches/{id}/result` POST & PATCH with transactions, optimistic locking via `MatchModel.version` returning `409 Conflict` on concurrent updates, `Writer` monad audit trail exposure, `/tournaments/{id}/standings`, and `/tournaments/{id}/bracket`).
 - [x] Optional (Should-have): add `/tournaments/{id}/simulation` endpoints returning team win/advancement probabilities, per-match probability history (for the chart), cache invalidation, and seeded reproducibility.
-- [ ] Review and merge team Pull Requests into `main`, and manage release stages via Git tags & GitHub Releases (`v0.1.0-alpha` published; next: `v0.2.0-beta`, `v0.9.0-rc1`, `v1.0.0`).
+- [x] Advanced backend polish: form-weighted & read-only What-If Monte Carlo simulation (`/simulation/what-if`), persistent `audit_logs` table + migration `20261128_0002` (`/audit-log`), CSV export (`/export`), and OpenAPI/GitHub showcase polish.
+- [ ] Review and merge team Pull Requests into `main`, and manage release stages via Git tags & GitHub Releases (`v0.1.0-alpha` and `v0.2.0-beta` published; next: `v0.9.0-rc1`, `v1.0.0`).
 
 ---
 
@@ -109,16 +110,16 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 **Owns:** Containerization, automated CI pipeline, monitoring, integration/regression tests, and QA reports.
 
 **Checklist:**
-- [ ] Create `docker-compose.yml` and environment configs (`local`, `staging`, `production`) supporting `db`, `api`, `nginx`, a separate simulation `worker` service, and **blue-green / canary release** of a new bracket algorithm version via Nginx with rollback.
-- [ ] Create `infra/docker/Dockerfile` and `infra/docker/nginx.conf`.
-- [ ] Set up `scripts/wait_for_db.py` if needed for container startup ordering.
-- [ ] Configure GitHub Actions CI (`.github/workflows/ci.yml`) to run `pytest` and a linter (`ruff` or `flake8`) on every Pull Request to `main`.
-- [ ] Configure test fixtures in `tests/conftest.py` (test database, FastAPI `TestClient`, auth helpers).
-- [ ] Write API & DB integration tests in `tests/integration/` (`test_auth_api.py`, `test_tournaments_api.py`, `test_results_api.py`, unauthorized access checks).
-- [ ] Write edge-case regression tests in `tests/regression/test_bracket_edge_cases.py` (odd team counts, byes, duplicate team registration, too few participants, correcting results after later rounds, invalid state transitions, and concurrent result updates verifying optimistic locking `409 Conflict`).
-- [ ] Write `docs/test-plan.md` (unit, integration, regression strategy, Definition of Done).
-- [ ] Configure monitoring stack in `infra/prometheus/prometheus.yml` and `infra/grafana/dashboards/` (HTTP request count, latency, match results entered, `simulation_duration_seconds`).
-- [ ] Generate and save test coverage report (`pytest --cov=app`), defect report, and **defect density** metric in `docs/reports/`.
+- [x] Create `docker-compose.yml` and environment configs (`local`, `staging`, `production`) supporting `db`, `api`, `nginx`, a separate simulation `worker` service, and **blue-green / canary release** of a new bracket algorithm version via Nginx with rollback.
+- [x] Create `infra/docker/Dockerfile` and `infra/docker/nginx.conf`.
+- [x] Set up `scripts/wait_for_db.py` if needed for container startup ordering.
+- [x] Configure GitHub Actions CI (`.github/workflows/ci.yml`) to run `pytest` and a linter (`ruff` or `flake8`) on every Pull Request to `main`.
+- [x] Configure test fixtures in `tests/conftest.py` (test database, FastAPI `TestClient`, auth helpers).
+- [x] Write API & DB integration tests in `tests/integration/` (`test_auth_api.py`, `test_tournaments_api.py`, `test_results_api.py`, unauthorized access checks).
+- [x] Write edge-case regression tests in `tests/regression/test_bracket_edge_cases.py` (odd team counts, byes, duplicate team registration, too few participants, correcting results after later rounds, invalid state transitions, and concurrent result updates verifying optimistic locking `409 Conflict`).
+- [x] Write `docs/test-plan.md` (unit, integration, regression strategy, Definition of Done).
+- [x] Configure monitoring stack in `infra/prometheus/prometheus.yml` and `infra/grafana/dashboards/` (HTTP request count, latency, match results entered, `simulation_duration_seconds`).
+- [x] Generate and save test coverage report (`pytest --cov=app`), defect report, and **defect density** metric in `docs/reports/`.
 
 ---
 

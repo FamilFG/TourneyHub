@@ -44,6 +44,7 @@
 > - [PROJECT_SPEC.md](./PROJECT_SPEC.md) — Locked enums, scoring rules, tie-breakers, and domain/API handoff contracts
 > - [TEAM_ROLES.md](./TEAM_ROLES.md) — 5-person ownership boundaries, checklists, and 10-session roadmap
 > - [docs/BLUEPRINT.md](./docs/BLUEPRINT.md) — Complete architectural blueprint & technical design
+> - [CHANGELOG.md](./CHANGELOG.md) — Release stages & feature changelog
 
 ---
 
@@ -56,9 +57,10 @@
 - **Tournament Formats:** **Round Robin** (circle method with bye handling) and **Single Elimination** (power-of-two brackets and automatic byes).
 - **Automated Standings & Brackets:** Deterministic rankings (`3` pts win, `1` pt draw in Round Robin, `0` loss) and live bracket progression.
 
-### Advanced Features (Should-Have)
-- **Monte Carlo Probability Simulator:** Pure Python, seeded RNG simulator (default `10,000` iterations) estimating each team's advancement and championship odds.
-- **Result Correction & Audit Trail:** Command/undo recalculation for downstream matches and standings.
+### Advanced Features (Should-Have & Implemented Enhancements)
+- **Monte Carlo & What-If Simulator:** Pure Python, seeded RNG simulator (default `10,000` iterations) with `equal` / `form`-weighted strength modes plus read-only **What-If scenario analysis** (`POST /simulation/what-if`).
+- **Result Correction & Persistent Audit Trail:** Command/undo recalculation for downstream matches and standings backed by a persistent PostgreSQL `audit_logs` timeline (`GET /audit-log`).
+- **CSV Export:** Downloadable tournament standings and match schedules (`GET /export?resource=standings|matches`).
 - **Tie-Breakers & Double Elimination:** Goal difference and head-to-head tie-breaking strategies, plus optional Double Elimination format.
 
 ### User Roles
@@ -125,7 +127,7 @@ flowchart TB
     PROM --> GRAF
 ```
 
-> **Dependency Rule:** `app/domain/` contains **pure Python only** — it never imports FastAPI, SQLAlchemy, or HTTP objects. This keeps bracket algorithms, standings math, and Monte Carlo simulations fast, deterministic, and independently unit-testable. Note: `React SPA`, `Nginx`, `Simulation Worker`, and `Prometheus/Grafana` represent the full target deployment stack alongside the implemented FastAPI + Alembic + Domain core.
+> **Dependency Rule:** `app/domain/` contains **pure Python only** — it never imports FastAPI, SQLAlchemy, or HTTP objects. This keeps bracket algorithms, standings math, and Monte Carlo simulations fast, deterministic, and independently unit-testable. Note: `Nginx`, `Simulation Worker`, and `Prometheus/Grafana` are implemented in `docker-compose.yml` & `infra/`, while the `React SPA` (`app/frontend/`) is currently in development.
 
 ---
 
@@ -134,35 +136,46 @@ flowchart TB
 ```text
 Software-Engineering-Project/
 ├── app/
-│   ├── main.py                       # FastAPI entrypoint, CORS, metrics & /health probe
+│   ├── main.py                       # FastAPI entrypoint (v0.3.0), OpenAPI tags, CORS, metrics & /health
 │   ├── core/                         # Config, logging, Prometheus metrics, JWT & RBAC
 │   ├── schemas/                      # Pydantic v2 request/response contracts
 │   ├── api/
 │   │   ├── deps.py                   # Auth, role & visibility dependencies
 │   │   └── v1/endpoints/             # auth, users, tournaments, teams, matches, standings, simulations
 │   ├── application/
-│   │   └── use_cases/                # Use cases & orchestration (brackets, results, standings, simulation)
+│   │   └── use_cases/                # Use cases & orchestration (brackets, results, standings, simulation, export)
 │   ├── domain/                       # Pure Python tournament engine (Yusif)
 │   ├── infrastructure/
-│   │   ├── database/                 # SQLAlchemy 2.0 Base, session & 7 ORM tables
-│   │   ├── repositories/             # User, Tournament, Team, Match & Standing repositories
+│   │   ├── database/                 # SQLAlchemy 2.0 Base, session & 8 ORM tables (incl. audit_logs)
+│   │   ├── repositories/             # User, Tournament, Team, Match, Standing & AuditLog repositories
 │   │   ├── cache/                    # Simulation cache with probability history
 │   │   └── workers/                  # Monte Carlo simulation worker
 │   └── frontend/                     # React Web UI (Kamran)
-├── migrations/                       # Alembic schema migrations
+├── migrations/                       # Alembic schema migrations (0001 initial schema, 0002 audit_logs)
 ├── tests/
 │   ├── test_core_api.py              # Core Auth, RBAC, CORS, Tournament & Team API tests
 │   ├── test_matches_api.py           # Bracket generation & match query API tests
 │   ├── test_results_and_standings_api.py  # Match results, optimistic locking, standings & bracket tests
 │   ├── test_simulation_and_metrics_api.py # Monte Carlo API, cache, history & /metrics tests
+│   ├── test_advanced_features_api.py # Form/What-If simulations, persistent audit log & CSV export tests
 │   ├── unit/domain/                  # Pure domain unit & property-based tests (Yusif)
 │   ├── integration/                  # API + DB integration tests (Tural)
 │   └── regression/                   # Bracket & edge-case regression tests (Tural)
 ├── docs/
 │   ├── BLUEPRINT.md                  # Full architecture & technical blueprint
+│   ├── refactoring.md                # BracketService Strategy + Factory refactoring metrics
+│   ├── test-plan.md                  # QA test pyramid & Definition of Done
+│   ├── reports/                      # Coverage & defect density reports
 │   ├── assets/banner.png             # Repository header banner
 │   └── uml/                          # 7 UML diagrams (Danil)
+├── infra/                            # Docker, Nginx canary config, Prometheus & Grafana provisioning
+├── scripts/                          # wait_for_db.py, run_simulation_worker.py & demo seed helper
+├── .github/
+│   ├── PULL_REQUEST_TEMPLATE.md      # Standard PR checklist
+│   └── workflows/ci.yml              # GitHub Actions CI (ruff, pytest --cov, docker compose config)
+├── docker-compose.yml                # 7-service stack (db, api, api-v2, worker, nginx, prometheus, grafana)
 ├── alembic.ini                       # Alembic migration configuration
+├── CHANGELOG.md                      # Version release history
 ├── PROJECT_SPEC.md                   # Locked contracts & constants
 ├── TEAM_ROLES.md                     # Team ownership & 10-day roadmap
 ├── requirements.txt

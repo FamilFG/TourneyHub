@@ -8,6 +8,7 @@ All notable changes to **TourneyHub** are documented in this file.
 - Persistent `audit_logs` table with Alembic migration `20261128_0002` and `GET /api/v1/tournaments/{id}/audit-log` endpoint tracking bracket generation, result entry, and result corrections.
 - CSV download endpoint `GET /api/v1/tournaments/{id}/export?resource=standings|matches`.
 - Enriched Swagger/OpenAPI metadata (`v0.3.0`), GitHub PR template, and live README badges.
+- Added `tests/test_advanced_features_api.py` bringing the automated test suite to `98 passed` (`94%` coverage) and synchronized repository documentation and QA reports.
 
 ## [0.2.0-beta] — 2026-11-24
 ### Added

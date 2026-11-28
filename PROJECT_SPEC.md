@@ -16,9 +16,10 @@ This document is the **single source of truth** for the entire TourneyHub codeba
 5. **Organizer enters (and optionally corrects) match results** -> backend validates scores & permissions, completes the match, updates downstream bracket slots (in elimination) and recalculates `Standings`.
 6. **Anyone (including Spectators without login) views** the public tournament page, schedule/bracket, and standings table.
 
-### Should-Have Differentiator (After MVP Works)
-- **Monte Carlo Probability Simulator:** runs `N` simulations (default `10,000`) of remaining matches using pure Python domain strategies and a seeded RNG, returning estimated advancement/win percentages per team.
-- **Double Elimination** format, **Tie-breakers** (`goal_difference`, `head_to_head`), and **Result Correction** with audit log.
+### Should-Have Differentiator & Implemented Enhancements
+- **Monte Carlo Probability & What-If Simulator:** runs `N` simulations (default `10,000`) of remaining matches using pure Python domain strategies and a seeded RNG (`strength_mode`: `"equal"` or form-weighted `"form"`), plus read-only **What-If scenarios** (`POST /api/v1/tournaments/{id}/simulation/what-if`) comparing baseline vs hypothetical match scores without mutating DB state.
+- **Double Elimination** format, **Tie-breakers** (`goal_difference`, `head_to_head`), and **Result Correction** with persistent PostgreSQL **`audit_logs`** history (`GET /api/v1/tournaments/{id}/audit-log`, Alembic migration `20261128_0002`).
+- **CSV Export:** downloadable standings and match schedules via `GET /api/v1/tournaments/{id}/export?resource=standings|matches`.
 
 ---
 
@@ -44,6 +45,7 @@ All layers (Domain, Database Models, Pydantic Schemas, API, Frontend, Tests) **m
 | `TournamentFormat` | `"round_robin"`, `"single_elimination"`, `"double_elimination"` | `round_robin` and `single_elimination` are Must-have; `double_elimination` is Should-have. |
 | `TournamentStatus` | `"draft"`, `"registration"`, `"seeded"`, `"in_progress"`, `"finished"`, `"cancelled"` | Allowed transitions: `draft -> registration -> seeded -> in_progress -> finished`; any non-finished state -> `cancelled`. |
 | `MatchStatus` | `"scheduled"`, `"live"`, `"completed"`, `"walkover"` | Allowed transitions: `scheduled -> live -> completed`, or `scheduled -> walkover`. |
+| `StrengthMode` | `"equal"`, `"form"` | Simulation weighting mode (`POST /simulation` & `POST /simulation/what-if`). |
 
 ### Scoring & Tie-Breaker Rules (Locked)
 - **Points (Round Robin):**
@@ -139,8 +141,8 @@ Domain-specific exceptions (Famil's API layer catches these and maps them to HTT
   - Provide a **Decorator** (`CachedStandingsService`) wrapping `StandingsService` with cache invalidation when a match result changes.
 - `tournament_service.py`: lifecycle validation (`Draft -> Registration -> Seeded -> In Progress -> Finished` / `Cancelled`) + Observer event dispatching (`MatchResultObserver` updating standings and advancing winners in elimination brackets).
 - `simulation_service.py` *(Should-have)*:
-  - `run(self, tournament: TournamentEntity, teams: list[TeamEntity], matches: list[MatchEntity], iterations: int = 10_000, rng: random.Random | None = None) -> dict[int, float]`
-  - Pure Python, deterministic when passed `random.Random(seed)`, reuses bracket & tie-breaker strategies, returns win probability percentages summing to ~100%.
+  - `run(self, tournament: TournamentEntity, teams: list[TeamEntity], matches: list[MatchEntity], iterations: int = 10_000, rng: random.Random | None = None, strength_mode: str = "equal") -> dict[int, float]`
+  - Pure Python, deterministic when passed `random.Random(seed)`, reuses bracket & tie-breaker strategies, supports `"equal"` and `"form"` team strengths, and returns win probability percentages summing to ~100%.
 
 #### 6. `app/domain/commands/report_result.py` (Command Pattern)
 - `ReportResultCommand`: encapsulates recording a match result (`execute()`) and undoing/correcting a previously reported result (`undo()`), returning updated match state + audit info so downstream standings/bracket matches can be recalculated safely.
@@ -169,13 +171,15 @@ Keep these small, typed, and practical:
 - Authentication uses Bearer JWT (`Authorization: Bearer <token>`) returned by `POST /api/v1/auth/login`.
 - Never implement tournament rules, tie-breakers, or bracket generation in JavaScript/HTML — always send actions to the backend API and render what the backend returns.
 - Build as a separate **React** application inside `app/frontend/` calling `/api/v1` (`CORSMiddleware` is already enabled in `app/main.py` and configurable via `CORS_ORIGINS` in `.env`).
+- Optional enhanced endpoints also available on `main`: `GET /api/v1/tournaments/{id}/audit-log`, `GET /api/v1/tournaments/{id}/export?resource=standings|matches`, `POST /api/v1/tournaments/{id}/simulation/what-if`, and `strength_mode: "equal" | "form"` on `POST /api/v1/tournaments/{id}/simulation`.
 
 ### For Danil (`docs/` + `docs/uml/`)
 - Use Sections 1, 2, 5, 6, 9, 10, 11, and 18 of [docs/BLUEPRINT.md](./docs/BLUEPRINT.md) plus Section 2 of this spec as your source material.
 - Store all 7 UML diagrams as PlantUML (`.puml`) or Mermaid files in `docs/uml/` so they stay version-controlled in Git.
-- Ensure entity names and endpoints in your diagrams match [app/schemas/](./app/schemas/) and [app/infrastructure/database/models/](./app/infrastructure/database/models/).
+- Ensure entity names and endpoints in your diagrams match [app/schemas/](./app/schemas/) and [app/infrastructure/database/models/](./app/infrastructure/database/models/) (currently **8 ORM tables** including `audit_logs` in migration `20261128_0002`, and **7 services** in `docker-compose.yml`: `db`, `api`, `api-v2`, `worker`, `nginx`, `prometheus`, `grafana`).
 
 ### For Tural (`docker-compose.yml`, `infra/`, `.github/workflows/ci.yml`, `tests/`)
+- *(Status: Core Docker Compose stack, Nginx canary, Prometheus/Grafana, CI, integration/regression suites, and QA reports are merged on `main` across PRs `#19`–`#23`; GitHub Issues `#5` and `#6` closed.)*
 - Start first with a minimal `docker-compose.yml` running PostgreSQL 16 matching `.env` (`POSTGRES_USER=tourneyhub`, `POSTGRES_PASSWORD=tourneyhub`, `POSTGRES_DB=tourneyhub`, port `5432`) and a `.github/workflows/ci.yml` running `ruff check app tests migrations` and `pytest`.
 - Do not add Nginx, Prometheus, Grafana, or the separate simulation `worker` service until the core `api` + `db` containers and Must-have tests work reliably.
 - Once core containers are stable, add `local`/`staging`/`production` environment configurations, Nginx reverse-proxy routing supporting a **blue-green or canary release** of a new bracket algorithm version with rollback, Prometheus + Grafana tracking HTTP request count, latency, match results entered, and `simulation_duration_seconds`, and a separate simulation `worker` service.
