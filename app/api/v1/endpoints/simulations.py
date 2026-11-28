@@ -4,6 +4,8 @@ from fastapi import APIRouter
 
 from app.api.deps import CurrentUser, DbSession, OptionalCurrentUser
 from app.application.use_cases.run_simulation import RunSimulationUseCase
+from app.core.config import get_settings
+from app.core.features import ensure_feature_enabled
 from app.schemas.simulation import (
     SimulationResponse,
     SimulationRunRequest,
@@ -27,6 +29,11 @@ def run_tournament_simulation(
 ) -> SimulationResponse:
     """Run Monte Carlo win-probability simulations for a visible tournament."""
     request_payload = payload if payload is not None else SimulationRunRequest()
+    if request_payload.strength_mode == "form":
+        ensure_feature_enabled(
+            "form_strength_simulation",
+            get_settings().feature_form_strength_simulation,
+        )
     return RunSimulationUseCase(db).run(tournament_id, request_payload, current_user)
 
 
@@ -56,4 +63,11 @@ def run_what_if_simulation(
     db: DbSession,
 ) -> WhatIfSimulationResponse:
     """Run a read-only what-if simulation comparing baseline vs hypothetical scores."""
+    settings = get_settings()
+    ensure_feature_enabled("what_if_simulation", settings.feature_what_if_simulation)
+    if payload.strength_mode == "form":
+        ensure_feature_enabled(
+            "form_strength_simulation",
+            settings.feature_form_strength_simulation,
+        )
     return RunSimulationUseCase(db).run_what_if(tournament_id, payload, current_user)

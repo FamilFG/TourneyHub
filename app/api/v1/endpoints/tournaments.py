@@ -13,6 +13,8 @@ from app.api.deps import (
     get_visible_tournament_or_404,
 )
 from app.application.use_cases.export_tournament import ExportTournamentUseCase
+from app.core.config import get_settings
+from app.core.features import ensure_feature_enabled
 from app.core.permissions import (
     ensure_tournament_owner_or_admin,
     validate_tournament_transition,
@@ -42,6 +44,11 @@ def create_tournament(
     db: DbSession,
 ) -> TournamentModel:
     """Create a new tournament in draft status."""
+    if payload.format == "double_elimination":
+        ensure_feature_enabled(
+            "double_elimination",
+            get_settings().feature_double_elimination,
+        )
     return TournamentRepository(db).create(
         name=payload.name,
         description=payload.description,
@@ -124,6 +131,7 @@ def export_tournament_csv(
     resource: Literal["standings", "matches"] = Query(default="standings"),
 ) -> Response:
     """Export standings or match schedule as a downloadable CSV file."""
+    ensure_feature_enabled("csv_export", get_settings().feature_csv_export)
     filename, csv_content = ExportTournamentUseCase(db).execute(
         tournament_id=tournament_id,
         resource=resource,

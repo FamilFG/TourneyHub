@@ -31,7 +31,7 @@ jobs:
         run: python -m ruff check app tests migrations
 
       - name: Run Pytest with coverage
-        run: python -m pytest -v --cov=app --cov-report=term-missing
+        run: python -m pytest -v --cov=app --cov-report=term-missing --cov-fail-under=85
 
   validate-compose:
     runs-on: ubuntu-latest
@@ -42,3 +42,13 @@ jobs:
 
       - name: Validate Docker Compose configuration
         run: docker compose config -q
+
+  docker-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build application Docker image
+        run: docker build -f infra/docker/Dockerfile -t tourneyhub:ci .

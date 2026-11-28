@@ -44,6 +44,7 @@
 > - [PROJECT_SPEC.md](./PROJECT_SPEC.md) — Locked enums, scoring rules, tie-breakers, and domain/API handoff contracts
 > - [TEAM_ROLES.md](./TEAM_ROLES.md) — 5-person ownership boundaries, checklists, and 10-session roadmap
 > - [docs/BLUEPRINT.md](./docs/BLUEPRINT.md) — Complete architectural blueprint & technical design
+> - [docs/adr/README.md](./docs/adr/README.md) — Architecture Decision Records (`ADR-001` to `ADR-010`)
 > - [CHANGELOG.md](./CHANGELOG.md) — Release stages & feature changelog
 
 ---
@@ -136,12 +137,12 @@ flowchart TB
 ```text
 Software-Engineering-Project/
 ├── app/
-│   ├── main.py                       # FastAPI entrypoint (v0.3.0), OpenAPI tags, CORS, metrics & /health
-│   ├── core/                         # Config, logging, Prometheus metrics, JWT & RBAC
+│   ├── main.py                       # FastAPI entrypoint (v0.4.0), headers, /health, /ready & /metrics
+│   ├── core/                         # Config, feature toggles, version, logging, metrics, JWT & RBAC
 │   ├── schemas/                      # Pydantic v2 request/response contracts
 │   ├── api/
 │   │   ├── deps.py                   # Auth, role & visibility dependencies
-│   │   └── v1/endpoints/             # auth, users, tournaments, teams, matches, standings, simulations
+│   │   └── v1/endpoints/             # auth, features, users, tournaments, teams, matches, standings, simulations
 │   ├── application/
 │   │   └── use_cases/                # Use cases & orchestration (brackets, results, standings, simulation, export)
 │   ├── domain/                       # Pure Python tournament engine (Yusif)
@@ -158,11 +159,15 @@ Software-Engineering-Project/
 │   ├── test_results_and_standings_api.py  # Match results, optimistic locking, standings & bracket tests
 │   ├── test_simulation_and_metrics_api.py # Monte Carlo API, cache, history & /metrics tests
 │   ├── test_advanced_features_api.py # Form/What-If simulations, persistent audit log & CSV export tests
+│   ├── test_engineering_hardening.py # /ready probe, X-Request-ID, X-Release-Channel & feature toggles
+│   ├── unit/test_architecture.py     # Automated AST Clean Architecture & router fitness checks
+│   ├── unit/test_performance_nfr.py  # NFR performance benchmarks (10k Monte Carlo & 16-team RR)
 │   ├── unit/domain/                  # Pure domain unit & property-based tests (Yusif)
 │   ├── integration/                  # API + DB integration tests (Tural)
 │   └── regression/                   # Bracket & edge-case regression tests (Tural)
 ├── docs/
 │   ├── BLUEPRINT.md                  # Full architecture & technical blueprint
+│   ├── adr/                          # Architecture Decision Records (ADR-001 to ADR-010)
 │   ├── refactoring.md                # BracketService Strategy + Factory refactoring metrics
 │   ├── test-plan.md                  # QA test pyramid & Definition of Done
 │   ├── reports/                      # Coverage & defect density reports
@@ -172,7 +177,7 @@ Software-Engineering-Project/
 ├── scripts/                          # wait_for_db.py, run_simulation_worker.py & demo seed helper
 ├── .github/
 │   ├── PULL_REQUEST_TEMPLATE.md      # Standard PR checklist
-│   └── workflows/ci.yml              # GitHub Actions CI (ruff, pytest --cov, docker compose config)
+│   └── workflows/ci.yml              # GitHub Actions CI (ruff, pytest >=85% gate, compose, docker build)
 ├── docker-compose.yml                # 7-service stack (db, api, api-v2, worker, nginx, prometheus, grafana)
 ├── alembic.ini                       # Alembic migration configuration
 ├── CHANGELOG.md                      # Version release history
@@ -190,7 +195,8 @@ All application endpoints live under `/api/v1`. Interactive documentation is ava
 
 | Area | Endpoint | Access | Status |
 |---|---|---|---|
-| **Health & Metrics** | `GET /health`, `GET /metrics` | Public | Implemented |
+| **Health & Metrics** | `GET /health`, `GET /ready`, `GET /metrics` | Public | Implemented |
+| **Feature Toggles** | `GET /api/v1/features` | Public | Implemented |
 | **Auth** | `POST /api/v1/auth/register`, `POST /login`, `GET /me` | Public / Auth | Implemented |
 | **Users** | `GET /api/v1/users/me`, `PATCH /users/me`, `GET /admin/users` | Auth / Admin | Implemented |
 | **Tournaments** | `POST /api/v1/tournaments`, `GET`, `GET /{id}`, `PATCH /{id}`, `POST /{id}/cancel` | Organizer / Public | Implemented |
@@ -258,10 +264,11 @@ python -m ruff check app tests migrations
 | **Specifications & UML** | SRS, MoSCoW backlog, sprint plan, risk register, and 7 UML diagrams in `docs/uml/` |
 | **OOP & Design Patterns** | Strategy, Factory, Observer, Command (`ReportResult` + undo), Decorator (cached standings), Singleton, SRP & OCP |
 | **Functional Error Handling** | Monads in `app/domain/monads/`: `Either` (bracket & simulation validation), `Maybe` (optional winner/next match), `Writer` (audit trail), `List` (`bind` for Round Robin pairs) |
-| **Testing & Quality** | `pytest` unit, **property-based**, integration, and edge-case regression suites + coverage, defect reports & **defect density** |
-| **Version Control & CI** | Protected `main`, feature branches, Pull Request reviews, release stages (`alpha`, `beta`, `RC`, `1.0`), pinned dependencies, GitHub Actions CI (`pytest` + `ruff`) |
+| **Testing & Quality** | `pytest` unit, **property-based**, AST architecture fitness, NFR benchmark, integration & edge-case regression suites + coverage & **defect density** |
+| **Architecture & ADRs** | Clean Architecture enforced via `tests/unit/test_architecture.py` and documented across 10 ADRs in `docs/adr/` |
+| **Version Control & CI** | Protected `main`, feature branches, PR reviews, release stages, runtime feature toggles, GitHub Actions CI (`ruff`, `--cov-fail-under=85`, `docker build`) |
 | **Refactoring** | Documented `BracketService` refactoring (`18c71aa` → `BracketStrategy` + `BracketFactory`) with code smells & maintainability metrics |
-| **Deployment & Ops** | Docker Compose (`api`, `db`, `nginx`, `prometheus`, `grafana`, simulation `worker`), `local`/`staging`/`production` envs, blue-green/canary release with rollback |
+| **Deployment & Ops** | Docker Compose (`api`, `api-v2`, `db`, `nginx`, `prometheus`, `grafana`, `worker`), `/ready` DB probe, `X-Request-ID`/`X-Release-Channel` headers, canary routing with rollback |
 
 ---
 

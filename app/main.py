@@ -1,19 +1,28 @@
 """FastAPI application entry point for TourneyHub."""
 
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.deps import DbSession
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.metrics import get_metrics
+from app.core.version import APP_VERSION
 
 OPENAPI_TAGS = [
     {"name": "health", "description": "Service liveness and readiness checks."},
+    {
+        "name": "features",
+        "description": "Runtime feature toggle and release channel introspection.",
+    },
     {"name": "auth", "description": "Account registration, JWT login, and current session."},
     {"name": "users", "description": "Authenticated user profile management."},
     {"name": "admin", "description": "Platform-wide administrative endpoints."},
@@ -46,7 +55,7 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         description=APP_DESCRIPTION,
         debug=settings.debug,
-        version="0.3.0",
+        version=APP_VERSION,
         openapi_tags=OPENAPI_TAGS,
     )
 
@@ -63,15 +72,29 @@ def create_app() -> FastAPI:
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        """Measure request duration and count HTTP calls for Prometheus."""
+        """Attach correlation/release headers and record HTTP Prometheus metrics."""
+        incoming_id = request.headers.get("X-Request-ID", "").strip()
+        request_id = (
+            incoming_id if incoming_id and len(incoming_id) <= 128 else uuid.uuid4().hex
+        )
+        request.state.request_id = request_id
+
         if request.url.path == "/metrics":
-            return await call_next(request)
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = request_id
+            response.headers["X-Release-Channel"] = get_settings().release_channel
+            response.headers["X-App-Version"] = APP_VERSION
+            return response
 
         start = time.perf_counter()
         status_code = 500
+        response: Response | None = None
         try:
             response = await call_next(request)
             status_code = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            response.headers["X-Release-Channel"] = get_settings().release_channel
+            response.headers["X-App-Version"] = APP_VERSION
             return response
         finally:
             elapsed = time.perf_counter() - start
@@ -86,12 +109,41 @@ def create_app() -> FastAPI:
 
     @application.get("/health", tags=["health"])
     def health_check() -> dict[str, str]:
-        """Return basic application health status."""
+        """Return basic application liveness status."""
+        current_settings = get_settings()
         return {
             "status": "ok",
-            "app": settings.app_name,
-            "environment": settings.environment,
+            "app": current_settings.app_name,
+            "environment": current_settings.environment,
+            "release_channel": current_settings.release_channel,
+            "version": APP_VERSION,
         }
+
+    @application.get("/ready", tags=["health"])
+    def readiness_check(db: DbSession) -> Response:
+        """Verify database connectivity before accepting production traffic."""
+        current_settings = get_settings()
+        try:
+            db.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "status": "not_ready",
+                    "database": "down",
+                    "detail": "Database connectivity check failed",
+                },
+            )
+        return JSONResponse(
+            status_code=200,
+            content={
+                "status": "ready",
+                "database": "up",
+                "environment": current_settings.environment,
+                "release_channel": current_settings.release_channel,
+                "version": APP_VERSION,
+            },
+        )
 
     @application.get("/metrics", tags=["monitoring"], include_in_schema=False)
     def prometheus_metrics() -> PlainTextResponse:

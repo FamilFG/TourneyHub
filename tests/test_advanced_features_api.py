@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 
 import app.infrastructure.database.models
 from app.core.metrics import get_metrics
+from app.core.version import APP_VERSION
 from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.base import Base
 from app.infrastructure.database.session import get_db
@@ -360,6 +361,8 @@ def test_openapi_metadata_updated(client: TestClient) -> None:
     res = client.get("/openapi.json")
     assert res.status_code == 200
     spec = res.json()
-    assert spec["info"]["version"] == "0.3.0"
+    assert spec["info"]["version"] == APP_VERSION
     tag_names = {tag["name"] for tag in spec["tags"]}
-    assert {"tournaments", "simulations", "matches", "standings"}.issubset(tag_names)
+    assert {"features", "tournaments", "simulations", "matches", "standings"}.issubset(
+        tag_names
+    )

@@ -26,6 +26,7 @@ services:
       - path: infra/env/${APP_ENV:-local}.env
         required: false
     environment:
+      RELEASE_CHANNEL: stable
       DATABASE_URL: postgresql+psycopg://tourneyhub:tourneyhub@db:5432/tourneyhub
     ports:
       - "8000:8000"
@@ -44,6 +45,7 @@ services:
         required: false
     environment:
       ENVIRONMENT: canary
+      RELEASE_CHANNEL: canary
       DATABASE_URL: postgresql+psycopg://tourneyhub:tourneyhub@db:5432/tourneyhub
     command: ["sh", "-c", "python scripts/wait_for_db.py && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     expose:
