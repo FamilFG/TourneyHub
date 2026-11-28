@@ -2,6 +2,7 @@
 
 from app.schemas.audit import AuditLogEntryResponse
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.features import FeatureFlagsResponse
 from app.schemas.match import (
     BracketResponse,
     MatchResponse,
@@ -32,6 +33,7 @@ from app.schemas.user import UserResponse, UserUpdateRequest
 __all__ = [
     "AuditLogEntryResponse",
     "BracketResponse",
+    "FeatureFlagsResponse",
     "HypotheticalMatchResult",
     "LoginRequest",
     "MatchResponse",

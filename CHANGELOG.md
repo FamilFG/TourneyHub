@@ -2,7 +2,16 @@
 
 All notable changes to **TourneyHub** are documented in this file.
 
-## [Unreleased]
+## [0.4.0] — Unreleased
+### Added
+- Runtime **Feature Toggles** (`FEATURE_WHAT_IF_SIMULATION`, `FEATURE_FORM_STRENGTH_SIMULATION`, `FEATURE_CSV_EXPORT`, `FEATURE_DOUBLE_ELIMINATION`) with kill-switch guards (`503`) and `GET /api/v1/features`.
+- **Liveness vs. Readiness Probes:** updated `GET /health` with release channel/version metadata and added database-backed `GET /ready` (`200` / `503`).
+- **Observability & Canary Headers:** HTTP middleware attaches `X-Request-ID`, `X-Release-Channel` (`stable` on `api`, `canary` on `api-v2` in `docker-compose.yml`), and `X-App-Version`.
+- **Architecture & NFR Verification:** automated AST Clean Architecture & router fitness checks (`tests/unit/test_architecture.py`), hardening tests (`tests/test_engineering_hardening.py`), and domain latency benchmarks (`tests/unit/test_performance_nfr.py`).
+- **CI Quality Gates:** enforced `--cov-fail-under=85` and added `docker-build` CI job in `.github/workflows/ci.yml`.
+- **Architecture Decision Records:** added `docs/adr/README.md` and `ADR-001` through `ADR-010`.
+
+## [0.3.0] — 2026-11-28
 ### Added
 - Form-weighted Monte Carlo strength mode (`strength_mode="equal" | "form"`) and read-only `POST /api/v1/tournaments/{id}/simulation/what-if` endpoint comparing baseline vs hypothetical match scores.
 - Persistent `audit_logs` table with Alembic migration `20261128_0002` and `GET /api/v1/tournaments/{id}/audit-log` endpoint tracking bracket generation, result entry, and result corrections.
