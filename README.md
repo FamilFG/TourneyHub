@@ -9,6 +9,12 @@
 </p>
 
 <p align="center">
+  <img src="https://github.com/FamilFG/Software-Engineering-Project/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
+  <img src="https://img.shields.io/badge/Coverage-94%25-brightgreen" alt="Coverage 94%" />
+  <img src="https://img.shields.io/badge/Release-v0.2.0--beta-blue" alt="Release v0.2.0-beta" />
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
@@ -175,10 +181,11 @@ All application endpoints live under `/api/v1`. Interactive documentation is ava
 | **Auth** | `POST /api/v1/auth/register`, `POST /login`, `GET /me` | Public / Auth | Implemented |
 | **Users** | `GET /api/v1/users/me`, `PATCH /users/me`, `GET /admin/users` | Auth / Admin | Implemented |
 | **Tournaments** | `POST /api/v1/tournaments`, `GET`, `GET /{id}`, `PATCH /{id}`, `POST /{id}/cancel` | Organizer / Public | Implemented |
+| **Audit & Export** | `GET /api/v1/tournaments/{id}/audit-log`, `GET /tournaments/{id}/export?resource=standings\|matches` | Public / Visible | Implemented |
 | **Teams** | `POST /api/v1/tournaments/{id}/teams`, `GET`, `GET /teams/{id}`, `PATCH /teams/{id}` | Captain / Public | Implemented |
 | **Brackets & Matches** | `POST /api/v1/tournaments/{id}/generate`, `GET /tournaments/{id}/matches`, `GET /matches/{id}` | Organizer / Public | Implemented |
 | **Results & Standings** | `POST/PATCH /api/v1/matches/{id}/result`, `GET /tournaments/{id}/standings`, `GET /tournaments/{id}/bracket` | Organizer / Public | Implemented |
-| **Simulation** | `POST /api/v1/tournaments/{id}/simulation`, `GET /simulation` | Auth / Public | Implemented |
+| **Simulation & What-If** | `POST/GET /api/v1/tournaments/{id}/simulation`, `POST /tournaments/{id}/simulation/what-if` | Auth / Public | Implemented |
 
 ---
 

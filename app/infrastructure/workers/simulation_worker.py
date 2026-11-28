@@ -21,6 +21,7 @@ class SimulationWorker:
         matches: list[MatchEntity],
         iterations: int = 10_000,
         rng: random.Random | None = None,
+        strength_mode: str = "equal",
     ) -> Either[ValidationError, dict[int, float]]:
         """Run N Monte Carlo simulations and return Either an error or probabilities."""
         return self._simulation_service.run_safe(
@@ -29,4 +30,5 @@ class SimulationWorker:
             matches=matches,
             iterations=iterations,
             rng=rng,
+            strength_mode=strength_mode,
         )

@@ -1,5 +1,6 @@
 """Pydantic request and response schemas."""
 
+from app.schemas.audit import AuditLogEntryResponse
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.match import (
     BracketResponse,
@@ -10,10 +11,14 @@ from app.schemas.match import (
     RoundResponse,
 )
 from app.schemas.simulation import (
+    HypotheticalMatchResult,
     SimulationHistoryPoint,
     SimulationResponse,
     SimulationRunRequest,
+    TeamProbabilityDelta,
     TeamProbabilityResponse,
+    WhatIfSimulationRequest,
+    WhatIfSimulationResponse,
 )
 from app.schemas.standing import StandingResponse
 from app.schemas.team import TeamCreate, TeamResponse, TeamUpdate
@@ -25,7 +30,9 @@ from app.schemas.tournament import (
 from app.schemas.user import UserResponse, UserUpdateRequest
 
 __all__ = [
+    "AuditLogEntryResponse",
     "BracketResponse",
+    "HypotheticalMatchResult",
     "LoginRequest",
     "MatchResponse",
     "MatchResultCorrection",
@@ -38,6 +45,7 @@ __all__ = [
     "SimulationRunRequest",
     "StandingResponse",
     "TeamCreate",
+    "TeamProbabilityDelta",
     "TeamProbabilityResponse",
     "TeamResponse",
     "TeamUpdate",
@@ -47,4 +55,6 @@ __all__ = [
     "TournamentUpdate",
     "UserResponse",
     "UserUpdateRequest",
+    "WhatIfSimulationRequest",
+    "WhatIfSimulationResponse",
 ]

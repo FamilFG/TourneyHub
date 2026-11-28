@@ -12,6 +12,30 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.metrics import get_metrics
 
+OPENAPI_TAGS = [
+    {"name": "health", "description": "Service liveness and readiness checks."},
+    {"name": "auth", "description": "Account registration, JWT login, and current session."},
+    {"name": "users", "description": "Authenticated user profile management."},
+    {"name": "admin", "description": "Platform-wide administrative endpoints."},
+    {
+        "name": "tournaments",
+        "description": "Tournament lifecycle, bracket generation, audit log, and CSV export.",
+    },
+    {"name": "teams", "description": "Team registration and captain management."},
+    {"name": "matches", "description": "Match schedules, result reporting, and corrections."},
+    {"name": "standings", "description": "Deterministic tournament standings and tie-breakers."},
+    {
+        "name": "simulations",
+        "description": "Monte Carlo win-probability and read-only what-if simulations.",
+    },
+]
+
+APP_DESCRIPTION = (
+    "TourneyHub tournament management API with Clean Architecture, deterministic "
+    "standings & brackets, transactional result corrections, persistent audit logs, "
+    "CSV export, and seeded Monte Carlo probability simulations."
+)
+
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
@@ -20,8 +44,10 @@ def create_app() -> FastAPI:
 
     application = FastAPI(
         title=settings.app_name,
+        description=APP_DESCRIPTION,
         debug=settings.debug,
-        version="0.1.0",
+        version="0.3.0",
+        openapi_tags=OPENAPI_TAGS,
     )
 
     application.add_middleware(
