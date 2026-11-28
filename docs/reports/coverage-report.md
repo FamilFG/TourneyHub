@@ -1,19 +1,16 @@
-* **File path:** `docs/reports/coverage-report.md`
-* **Contents:**
-
-```markdown
 # TourneyHub Test Coverage Report
 
 ## Execution Command
 ```powershell
 python -m pytest -v --cov=app --cov-report=term-missing
+```
 
-Full Pytest & Coverage Output
-
+## Full Pytest & Coverage Output
+```text
 ============================= test session starts =============================
-platform win32 -- Python 3.14.7, pytest-8.4.2, pluggy-1.7.0 -- C:\Users\tural\Desktop\UFAZ\PY_files\Software Engineering\Project\Software-Engineering-Project\.venv\Scripts\python.exe
+platform win32 -- Python 3.14.7, pytest-8.4.2, pluggy-1.7.0 -- <repo-root>\.venv\Scripts\python.exe
 cachedir: .pytest_cache
-rootdir: C:\Users\tural\Desktop\UFAZ\PY_files\Software Engineering\Project\Software-Engineering-Project
+rootdir: <repo-root>
 plugins: anyio-4.16.0, cov-6.3.0
 collecting ... collected 94 items
 
@@ -206,3 +203,10 @@ app\schemas\user.py                                            9      0   100%
 ----------------------------------------------------------------------------------------
 TOTAL                                                       1990    127    94%
 ============================= 94 passed in 29.58s =============================
+```
+
+## Key Uncovered Branches Analysis
+- **`app/infrastructure/database/session.py` (56%):** Automated `pytest` suites override `get_db` with an isolated in-memory SQLite session, so the PostgreSQL `get_engine` / `get_session_factory` / `get_db` helpers execute during live Uvicorn and Docker Compose runs rather than unit/integration tests.
+- **`app/application/use_cases/correct_match_result.py` (77%):** Uncovered lines correspond mainly to defensive guard branches (missing tournament/match lookups, invalid score/status edge cases, and non-applicable walkover/draw paths).
+- **`app/application/use_cases/get_standings.py` (75%):** Uncovered lines cover defensive fallback branches when standings rows are computed dynamically or missing cached entries.
+- **`app/domain/strategies/head_to_head.py` (79%):** Remaining uncovered branches cover multi-way tie sub-comparisons where goal difference already breaks the tie earlier in the pipeline.
