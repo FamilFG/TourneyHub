@@ -10,7 +10,24 @@
 
 ## Zero-Downtime Canary Rollback
 If canary (`api-v2`) exhibits errors or elevated latency:
-1. Edit `infra/docker/nginx.conf` and set `server api-v2:8000 weight=2 down;` (or set `weight=0` / comment out the `api-v2` line).
+1. Edit `infra/docker/nginx.conf` and mark `server api-v2:8000 weight=2 down;` (or comment out the `api-v2` line).
 2. Reload Nginx without dropping connections:
    ```powershell
    docker compose exec nginx nginx -s reload
+   ```
+
+## Multi-Environment Configuration (`local` / `staging` / `production`)
+Keep the non-committed environment templates locally under `infra/env/` (gitignored via `env/`):
+- `infra/env/local.env`
+- `infra/env/staging.env`
+- `infra/env/production.env`
+
+Compose loads `.env` first (for `SECRET_KEY`) and then `infra/env/${APP_ENV:-local}.env` when present:
+```powershell
+# Default (local)
+docker compose up --build
+
+# Switch to staging or production in PowerShell
+$env:APP_ENV="staging"; docker compose up --build
+$env:APP_ENV="production"; docker compose up --build
+```
