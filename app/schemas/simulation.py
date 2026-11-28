@@ -1,10 +1,13 @@
 """Monte Carlo simulation request and response schemas."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.schemas.tournament import TournamentFormatLiteral, TournamentStatusLiteral
+
+StrengthModeLiteral = Literal["equal", "form"]
 
 
 class SimulationRunRequest(BaseModel):
@@ -12,6 +15,7 @@ class SimulationRunRequest(BaseModel):
 
     iterations: int = Field(default=10_000, ge=100, le=50_000)
     seed: int | None = None
+    strength_mode: StrengthModeLiteral = "equal"
 
 
 class TeamProbabilityResponse(BaseModel):
@@ -39,6 +43,7 @@ class SimulationResponse(BaseModel):
     status: TournamentStatusLiteral
     iterations: int
     seed: int | None
+    strength_mode: StrengthModeLiteral = "equal"
     is_estimate: bool = True
     assumptions: str
     completed_matches: int
@@ -46,4 +51,46 @@ class SimulationResponse(BaseModel):
     cached: bool
     probabilities: list[TeamProbabilityResponse]
     history: list[SimulationHistoryPoint] = []
+    computed_at: datetime
+
+
+class HypotheticalMatchResult(BaseModel):
+    """Hypothetical match outcome used for read-only what-if simulations."""
+
+    match_id: int = Field(ge=1)
+    home_score: int = Field(ge=0)
+    away_score: int = Field(ge=0)
+
+
+class WhatIfSimulationRequest(BaseModel):
+    """Request payload for comparing baseline vs hypothetical tournament outcomes."""
+
+    hypothetical_results: list[HypotheticalMatchResult] = Field(min_length=1, max_length=20)
+    iterations: int = Field(default=5_000, ge=100, le=50_000)
+    seed: int | None = None
+    strength_mode: StrengthModeLiteral = "equal"
+
+
+class TeamProbabilityDelta(BaseModel):
+    """Baseline vs hypothetical scenario win probability delta for one team."""
+
+    team_id: int
+    team_name: str
+    baseline_probability: float
+    scenario_probability: float
+    delta: float
+
+
+class WhatIfSimulationResponse(BaseModel):
+    """Comparison response returned by the what-if simulation endpoint."""
+
+    tournament_id: int
+    format: TournamentFormatLiteral
+    iterations: int
+    seed: int | None
+    strength_mode: StrengthModeLiteral
+    is_estimate: bool = True
+    assumptions: str
+    applied_scenarios: list[HypotheticalMatchResult]
+    comparison: list[TeamProbabilityDelta]
     computed_at: datetime

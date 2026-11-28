@@ -4,7 +4,12 @@ from fastapi import APIRouter
 
 from app.api.deps import CurrentUser, DbSession, OptionalCurrentUser
 from app.application.use_cases.run_simulation import RunSimulationUseCase
-from app.schemas.simulation import SimulationResponse, SimulationRunRequest
+from app.schemas.simulation import (
+    SimulationResponse,
+    SimulationRunRequest,
+    WhatIfSimulationRequest,
+    WhatIfSimulationResponse,
+)
 
 router = APIRouter()
 
@@ -37,3 +42,18 @@ def get_tournament_simulation(
 ) -> SimulationResponse:
     """Return latest cached simulation results or compute defaults on cache miss."""
     return RunSimulationUseCase(db).get_latest(tournament_id, current_user)
+
+
+@router.post(
+    "/tournaments/{tournament_id}/simulation/what-if",
+    response_model=WhatIfSimulationResponse,
+    tags=["simulations"],
+)
+def run_what_if_simulation(
+    tournament_id: int,
+    payload: WhatIfSimulationRequest,
+    current_user: OptionalCurrentUser,
+    db: DbSession,
+) -> WhatIfSimulationResponse:
+    """Run a read-only what-if simulation comparing baseline vs hypothetical scores."""
+    return RunSimulationUseCase(db).run_what_if(tournament_id, payload, current_user)

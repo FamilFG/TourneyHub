@@ -12,6 +12,7 @@ from app.domain.exceptions import ValidationError
 from app.domain.services.bracket_service import BracketService
 from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.models.user_model import UserModel
+from app.infrastructure.repositories.audit_log_repository import AuditLogRepository
 from app.infrastructure.repositories.match_repository import MatchRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
 from app.schemas.match import BracketResponse
@@ -74,6 +75,20 @@ class GenerateBracketUseCase:
         persisted_rounds = match_repo.save_generated_bracket(
             tournament,
             generated_rounds,
+            commit=False,
+        )
+        total_matches = sum(len(round_row.matches) for round_row in persisted_rounds)
+        AuditLogRepository(self.db).record_many(
+            tournament.id,
+            "bracket_generated",
+            [
+                (
+                    f"Generated {tournament.format} bracket "
+                    f"({len(persisted_rounds)} rounds, {total_matches} matches) "
+                    f"by {current_user.email}"
+                )
+            ],
+            actor=current_user,
             commit=False,
         )
         sync_standings(self.db, tournament, teams, persisted_rounds, commit=True)

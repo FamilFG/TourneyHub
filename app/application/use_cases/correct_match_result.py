@@ -16,6 +16,7 @@ from app.domain.enums import TournamentFormat
 from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.models.round_model import RoundModel
 from app.infrastructure.database.models.user_model import UserModel
+from app.infrastructure.repositories.audit_log_repository import AuditLogRepository
 from app.infrastructure.repositories.match_repository import MatchRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
 from app.schemas.match import MatchResponse, MatchResultCorrection, MatchResultResponse
@@ -129,6 +130,14 @@ class CorrectMatchResultUseCase:
             teams = tournament_repo.list_teams(tournament)
             sync_standings(self.db, tournament, teams, rounds, commit=False)
             tournament.status = resolve_tournament_status(tournament, teams, rounds)
+            AuditLogRepository(self.db).record_many(
+                tournament.id,
+                "result_corrected",
+                audit_logs,
+                match_id=match.id,
+                actor=current_user,
+                commit=False,
+            )
             self.db.commit()
             self.db.refresh(match)
             self.db.refresh(tournament)

@@ -23,6 +23,7 @@ class SimulationService:
         matches: list[MatchEntity],
         iterations: int = 10_000,
         rng: random.Random | None = None,
+        strength_mode: str = "equal",
     ) -> Either[ValidationError, dict[int, float]]:
         """Validate simulation preconditions and return Either an error or probabilities."""
         if len(teams) < 2:
@@ -31,6 +32,8 @@ class SimulationService:
             return Left(ValidationError("simulation iterations must be positive"))
         if not matches:
             return Left(ValidationError("cannot simulate tournament with no matches"))
+        if strength_mode not in ("equal", "form"):
+            return Left(ValidationError("strength_mode must be 'equal' or 'form'"))
 
         return Right(
             self.run(
@@ -39,6 +42,7 @@ class SimulationService:
                 matches=matches,
                 iterations=iterations,
                 rng=rng,
+                strength_mode=strength_mode,
             )
         )
 
@@ -49,8 +53,11 @@ class SimulationService:
         matches: list[MatchEntity],
         iterations: int = 10_000,
         rng: random.Random | None = None,
+        strength_mode: str = "equal",
     ) -> dict[int, float]:
         """Run N simulations of remaining matches and return win percentages per team."""
+        if strength_mode not in ("equal", "form"):
+            raise ValidationError("strength_mode must be 'equal' or 'form'")
         if not teams:
             return {}
 
@@ -73,15 +80,22 @@ class SimulationService:
                 return {t.id: (100.0 if t.id == winner_id else 0.0) for t in teams}
             return {t.id: 0.0 for t in teams}
 
+        strengths = (
+            self._compute_team_strengths(teams, matches)
+            if strength_mode == "form"
+            else None
+        )
+
         for _ in range(iterations):
             if is_knockout:
-                winner_id = self._simulate_knockout(matches, generator)
+                winner_id = self._simulate_knockout(matches, generator, strengths=strengths)
             else:
                 winner_id = self._simulate_round_robin(
                     teams,
                     matches,
                     unplayed_matches,
                     generator,
+                    strengths=strengths,
                 )
 
             if winner_id is not None and winner_id in wins_count:
@@ -91,6 +105,28 @@ class SimulationService:
             team_id: round((count / iterations) * 100.0, 2)
             for team_id, count in wins_count.items()
         }
+
+    def _compute_team_strengths(
+        self,
+        teams: list[TeamEntity],
+        matches: list[MatchEntity],
+    ) -> dict[int, float]:
+        """Estimate relative team strength from completed matches in the tournament."""
+        completed_matches = [
+            m
+            for m in matches
+            if m.status in (MatchStatus.COMPLETED, MatchStatus.WALKOVER) and not m.is_bye
+        ]
+        standings = self._standings_service.calculate(teams, completed_matches)
+        strengths: dict[int, float] = {team.id: 1.0 for team in teams}
+        for row in standings:
+            if row.played == 0:
+                strengths[row.team_id] = 1.0
+            else:
+                points_rate = row.points / (row.played * 3.0)
+                gd_factor = max(-0.5, min(0.5, row.goal_difference / (row.played * 4.0)))
+                strengths[row.team_id] = max(0.35, 1.0 + points_rate + gd_factor)
+        return strengths
 
     def _resolve_finished_winner(
         self,
@@ -115,13 +151,33 @@ class SimulationService:
         self,
         generator: random.Random,
         allow_draws: bool,
+        home_strength: float = 1.0,
+        away_strength: float = 1.0,
     ) -> tuple[int, int]:
-        home_goals = generator.randint(0, 4)
-        away_goals = generator.randint(0, 4)
-        if not allow_draws:
-            while home_goals == away_goals:
-                home_goals = generator.randint(0, 4)
-                away_goals = generator.randint(0, 4)
+        if home_strength == away_strength:
+            home_goals = generator.randint(0, 4)
+            away_goals = generator.randint(0, 4)
+            if not allow_draws:
+                while home_goals == away_goals:
+                    home_goals = generator.randint(0, 4)
+                    away_goals = generator.randint(0, 4)
+            return home_goals, away_goals
+
+        home_share = home_strength / (home_strength + away_strength)
+        draw_prob = 0.22 * (1.0 - abs(home_share - 0.5)) if allow_draws else 0.0
+        roll = generator.random()
+        if roll < draw_prob:
+            goals = generator.randint(0, 3)
+            return goals, goals
+
+        adj = (roll - draw_prob) / (1.0 - draw_prob)
+        if adj < home_share:
+            away_goals = generator.randint(0, 2)
+            home_goals = away_goals + generator.randint(1, 3)
+            return home_goals, away_goals
+
+        home_goals = generator.randint(0, 2)
+        away_goals = home_goals + generator.randint(1, 3)
         return home_goals, away_goals
 
     def _simulate_round_robin(
@@ -130,6 +186,7 @@ class SimulationService:
         matches: list[MatchEntity],
         unplayed_matches: list[MatchEntity],
         generator: random.Random,
+        strengths: dict[int, float] | None = None,
     ) -> int | None:
         simulated_matches: list[MatchEntity] = [
             m
@@ -138,7 +195,22 @@ class SimulationService:
         ]
 
         for m in unplayed_matches:
-            home_goals, away_goals = self._simulate_score(generator, allow_draws=True)
+            home_strength = (
+                strengths.get(m.home_team_id, 1.0)
+                if strengths is not None and m.home_team_id is not None
+                else 1.0
+            )
+            away_strength = (
+                strengths.get(m.away_team_id, 1.0)
+                if strengths is not None and m.away_team_id is not None
+                else 1.0
+            )
+            home_goals, away_goals = self._simulate_score(
+                generator,
+                allow_draws=True,
+                home_strength=home_strength,
+                away_strength=away_strength,
+            )
             winner = (
                 m.home_team_id
                 if home_goals > away_goals
@@ -166,6 +238,7 @@ class SimulationService:
         self,
         matches: list[MatchEntity],
         generator: random.Random,
+        strengths: dict[int, float] | None = None,
     ) -> int | None:
         if not matches:
             return None
@@ -197,9 +270,21 @@ class SimulationService:
                     and sim_match.status not in (MatchStatus.COMPLETED, MatchStatus.WALKOVER)
                 ):
                     if sim_match.home_team_id is not None and sim_match.away_team_id is not None:
+                        home_strength = (
+                            strengths.get(sim_match.home_team_id, 1.0)
+                            if strengths is not None
+                            else 1.0
+                        )
+                        away_strength = (
+                            strengths.get(sim_match.away_team_id, 1.0)
+                            if strengths is not None
+                            else 1.0
+                        )
                         home_goals, away_goals = self._simulate_score(
                             generator,
                             allow_draws=False,
+                            home_strength=home_strength,
+                            away_strength=away_strength,
                         )
                         sim_match.home_score = home_goals
                         sim_match.away_score = away_goals

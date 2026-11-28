@@ -1,6 +1,8 @@
-"""Tournament CRUD and lifecycle endpoints."""
+"""Tournament CRUD, lifecycle, audit log, and export endpoints."""
 
-from fastapi import APIRouter, status
+from typing import Literal
+
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import (
     CurrentUser,
@@ -10,12 +12,16 @@ from app.api.deps import (
     get_tournament_or_404,
     get_visible_tournament_or_404,
 )
+from app.application.use_cases.export_tournament import ExportTournamentUseCase
 from app.core.permissions import (
     ensure_tournament_owner_or_admin,
     validate_tournament_transition,
 )
+from app.infrastructure.database.models.audit_log_model import AuditLogModel
 from app.infrastructure.database.models.tournament_model import TournamentModel
+from app.infrastructure.repositories.audit_log_repository import AuditLogRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
+from app.schemas.audit import AuditLogEntryResponse
 from app.schemas.tournament import (
     TournamentCreate,
     TournamentResponse,
@@ -95,3 +101,36 @@ def cancel_tournament(
     ensure_tournament_owner_or_admin(current_user, tournament)
     validate_tournament_transition(tournament.status, "cancelled")
     return repo.update(tournament, {"status": "cancelled"})
+
+
+@router.get("/{tournament_id}/audit-log", response_model=list[AuditLogEntryResponse])
+def get_tournament_audit_log(
+    tournament_id: int,
+    current_user: OptionalCurrentUser,
+    db: DbSession,
+    limit: int = Query(default=100, ge=1, le=500),
+) -> list[AuditLogModel]:
+    """Return persisted audit log entries for a visible tournament."""
+    repo = TournamentRepository(db)
+    tournament = get_visible_tournament_or_404(repo, tournament_id, current_user)
+    return AuditLogRepository(db).list_by_tournament(tournament.id, limit=limit)
+
+
+@router.get("/{tournament_id}/export")
+def export_tournament_csv(
+    tournament_id: int,
+    current_user: OptionalCurrentUser,
+    db: DbSession,
+    resource: Literal["standings", "matches"] = Query(default="standings"),
+) -> Response:
+    """Export standings or match schedule as a downloadable CSV file."""
+    filename, csv_content = ExportTournamentUseCase(db).execute(
+        tournament_id=tournament_id,
+        resource=resource,
+        current_user=current_user,
+    )
+    return Response(
+        content=csv_content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
