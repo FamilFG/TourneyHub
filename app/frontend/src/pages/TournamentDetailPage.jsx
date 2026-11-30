@@ -44,8 +44,10 @@ export default function TournamentDetailPage() {
       await action();
       if (successMessage) setMessage(successMessage);
       await load();
+      return true;
     } catch (err) {
       setActionError(err.message);
+      return false;
     }
   }
 
@@ -136,9 +138,9 @@ export default function TournamentDetailPage() {
                     className="inline-form"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      run(() => api.renameTeam(team.id, editName), "Team renamed.").then(() =>
-                        setEditingTeamId(null)
-                      );
+                      run(() => api.renameTeam(team.id, editName), "Team renamed.").then((ok) => {
+                        if (ok) setEditingTeamId(null);
+                      });
                     }}
                   >
                     <input value={editName} minLength={2} onChange={(e) => setEditName(e.target.value)} required />
@@ -173,7 +175,9 @@ export default function TournamentDetailPage() {
             className="inline-form"
             onSubmit={(e) => {
               e.preventDefault();
-              run(() => api.registerTeam(id, teamName), "Team registered!").then(() => setTeamName(""));
+              run(() => api.registerTeam(id, teamName), "Team registered!").then((ok) => {
+                if (ok) setTeamName("");
+              });
             }}
           >
             <input
