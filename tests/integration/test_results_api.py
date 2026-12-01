@@ -112,3 +112,84 @@ def test_single_elimination_full_flow_and_winner_simulation(client: TestClient) 
     assert sim_res.status_code == 200, sim_res.text
     probs = {item["team_id"]: item["win_probability"] for item in sim_res.json()["probabilities"]}
     assert probs[team_ids["Apex"]] == 100.0
+
+
+def test_double_elimination_end_to_end_api_flow_and_cascade(client) -> None:
+    org_headers, tournament_id, team_ids = create_ready_tournament(
+        client,
+        tournament_format="double_elimination",
+        team_names=["Alpha", "Bravo", "Charlie", "Delta"],
+    )
+
+    bracket = client.get(f"/api/v1/tournaments/{tournament_id}/bracket").json()
+    # 4-team DE: WB R1 (0), WB Final (1), LB R1 (2), LB Final (3), Grand Final (4)
+    assert len(bracket["rounds"]) == 5
+    wb_r1_m1, wb_r1_m2 = bracket["rounds"][0]["matches"]
+
+    assert client.post(
+        f"/api/v1/matches/{wb_r1_m1['id']}/result",
+        json={"home_score": 2, "away_score": 0, "version": wb_r1_m1["version"]},
+        headers=org_headers,
+    ).status_code == 200
+    assert client.post(
+        f"/api/v1/matches/{wb_r1_m2['id']}/result",
+        json={"home_score": 3, "away_score": 1, "version": wb_r1_m2["version"]},
+        headers=org_headers,
+    ).status_code == 200
+
+    # Mid-tournament GET /simulation must see LB teams with > 0% odds
+    mid_sim = client.get(
+        f"/api/v1/tournaments/{tournament_id}/simulation",
+        headers=org_headers,
+    )
+    assert mid_sim.status_code == 200, mid_sim.text
+    mid_probs = {item["team_id"]: item["win_probability"] for item in mid_sim.json()["probabilities"]}
+    assert all(p > 0.0 for p in mid_probs.values())
+
+    # Play WB Final & LB R1, then test cascade reset when correcting WB R1 M1
+    bracket = client.get(f"/api/v1/tournaments/{tournament_id}/bracket").json()
+    wb_final = bracket["rounds"][1]["matches"][0]
+    lb_r1 = bracket["rounds"][2]["matches"][0]
+    assert wb_final["home_team_id"] is not None and wb_final["away_team_id"] is not None
+    assert lb_r1["home_team_id"] is not None and lb_r1["away_team_id"] is not None
+
+    assert client.post(
+        f"/api/v1/matches/{wb_final['id']}/result",
+        json={"home_score": 1, "away_score": 0, "version": wb_final["version"]},
+        headers=org_headers,
+    ).status_code == 200
+    assert client.post(
+        f"/api/v1/matches/{lb_r1['id']}/result",
+        json={"home_score": 2, "away_score": 1, "version": lb_r1["version"]},
+        headers=org_headers,
+    ).status_code == 200
+
+    # Correct WB R1 M1 to flip winner -> both WB Final and LB R1 must reset to scheduled
+    wb_r1_m1_latest = client.get(f"/api/v1/matches/{wb_r1_m1['id']}").json()
+    corr = client.patch(
+        f"/api/v1/matches/{wb_r1_m1['id']}/result",
+        json={
+            "home_score": 0,
+            "away_score": 2,
+            "reason": "Fix score",
+            "version": wb_r1_m1_latest["version"],
+        },
+        headers=org_headers,
+    )
+    assert corr.status_code == 200, corr.text
+    assert client.get(f"/api/v1/matches/{wb_final['id']}").json()["status"] == "scheduled"
+    assert client.get(f"/api/v1/matches/{lb_r1['id']}").json()["status"] == "scheduled"
+
+    # Finish remaining rounds through Grand Final
+    for r_idx in (1, 2, 3, 4):
+        rnd_matches = client.get(f"/api/v1/tournaments/{tournament_id}/bracket").json()["rounds"][r_idx]["matches"]
+        for m in rnd_matches:
+            res = client.post(
+                f"/api/v1/matches/{m['id']}/result",
+                json={"home_score": 2, "away_score": 1, "version": m["version"]},
+                headers=org_headers,
+            )
+            assert res.status_code == 200, res.text
+
+    final_tournament = client.get(f"/api/v1/tournaments/{tournament_id}").json()
+    assert final_tournament["status"] == "finished"

@@ -127,6 +127,12 @@ class ReportResultCommand:
         winner_id: int | None = None,
     ) -> Writer[MatchEntity]:
         """Undo a prior recorded result via Command+Memento, then apply the replacement."""
+        original = MatchMemento(
+            home_score=match.home_score,
+            away_score=match.away_score,
+            status=match.status,
+            winner_id=match.winner_id,
+        )
         logs: list[str] = []
         if match.home_score is not None and match.away_score is not None:
             prior_cmd = cls(
@@ -153,5 +159,12 @@ class ReportResultCommand:
             result_status=result_status,
             winner_id=winner_id,
         )
-        applied = new_cmd.execute_with_audit()
+        try:
+            applied = new_cmd.execute_with_audit()
+        except Exception:
+            match.home_score = original.home_score
+            match.away_score = original.away_score
+            match.status = original.status
+            match.winner_id = original.winner_id
+            raise
         return Writer(applied.value, [*logs, *applied.logs])

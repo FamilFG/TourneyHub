@@ -20,9 +20,16 @@ from app.schemas.standing import StandingResponse
 
 
 def is_bye_match(match: MatchModel) -> bool:
-    """Return True when a match represents an automatic Round 1 bye."""
+    """Return True when a match represents an automatic bye (or empty LB double-bye)."""
     has_single_team = (match.home_team_id is None) != (match.away_team_id is None)
-    return has_single_team and match.status == "completed" and match.winner_id is not None
+    is_single_bye = has_single_team and match.status == "completed" and match.winner_id is not None
+    is_empty_double_bye = (
+        match.home_team_id is None
+        and match.away_team_id is None
+        and match.status == "completed"
+        and match.winner_id is None
+    )
+    return is_single_bye or is_empty_double_bye
 
 
 def match_model_to_entity(match: MatchModel) -> MatchEntity:
@@ -42,13 +49,14 @@ def match_model_to_entity(match: MatchModel) -> MatchEntity:
 
 def models_to_domain_rounds(
     rounds: list[RoundModel],
+    tournament_format: str | None = None,
 ) -> tuple[list[RoundEntity], dict[int, MatchEntity], dict[int, MatchModel]]:
     """Build domain RoundEntity list plus lookup maps keyed by MatchModel.id."""
     domain_rounds: list[RoundEntity] = []
     entity_by_id: dict[int, MatchEntity] = {}
     model_by_id: dict[int, MatchModel] = {}
 
-    for round_row in rounds:
+    for round_row in sorted(rounds, key=lambda r: r.round_number):
         sorted_models = sorted(round_row.matches, key=lambda m: m.id)
         round_entities: list[MatchEntity] = []
         for match_idx, match_row in enumerate(sorted_models):
@@ -75,6 +83,11 @@ def models_to_domain_rounds(
                 matches=round_entities,
             )
         )
+
+    if tournament_format == TournamentFormat.DOUBLE_ELIMINATION.value:
+        from app.domain.strategies.double_elimination import DoubleEliminationStrategy
+
+        DoubleEliminationStrategy.wire_routing(domain_rounds)
 
     return domain_rounds, entity_by_id, model_by_id
 

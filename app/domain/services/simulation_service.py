@@ -340,6 +340,7 @@ class SimulationService:
 
         from app.domain.entities import RoundEntity
         from app.domain.services.tournament_service import BracketProgressionObserver
+        from app.domain.strategies.double_elimination import DoubleEliminationStrategy
 
         rounds_by_number: dict[int, list[MatchEntity]] = {}
         for match in matches:
@@ -356,6 +357,7 @@ class SimulationService:
             )
             for r_num in ordered_numbers
         ]
+        DoubleEliminationStrategy.wire_routing(sim_rounds)
         observer = BracketProgressionObserver(sim_rounds)
 
         for rnd in sim_rounds:

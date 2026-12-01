@@ -107,8 +107,14 @@ class RunSimulationUseCase:
             tournament
         )
 
-        _, baseline_by_id, _ = models_to_domain_rounds(rounds)
-        scenario_rounds, scenario_by_id, _ = models_to_domain_rounds(rounds)
+        _, baseline_by_id, _ = models_to_domain_rounds(
+            rounds,
+            tournament_format=tournament.format,
+        )
+        scenario_rounds, scenario_by_id, _ = models_to_domain_rounds(
+            rounds,
+            tournament_format=tournament.format,
+        )
         baseline_entities = list(baseline_by_id.values())
 
         seen_match_ids: set[int] = set()
@@ -166,7 +172,10 @@ class RunSimulationUseCase:
             else:
                 entity.winner_id = None
 
-            if tournament.format == TournamentFormat.SINGLE_ELIMINATION.value:
+            if tournament.format in (
+                TournamentFormat.SINGLE_ELIMINATION.value,
+                TournamentFormat.DOUBLE_ELIMINATION.value,
+            ):
                 ts = TournamentService()
                 ts.register_observer(BracketProgressionObserver(scenario_rounds))
                 ts.notify_match_completed(entity)
@@ -284,7 +293,10 @@ class RunSimulationUseCase:
             tournament
         )
 
-        _, entity_by_id, _ = models_to_domain_rounds(rounds)
+        _, entity_by_id, _ = models_to_domain_rounds(
+            rounds,
+            tournament_format=tournament.format,
+        )
         all_entities = list(entity_by_id.values())
         completed_matches = sum(
             1

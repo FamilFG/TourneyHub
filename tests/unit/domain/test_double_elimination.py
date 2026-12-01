@@ -1,11 +1,14 @@
-"""Unit tests for DoubleEliminationStrategy and BracketProgressionObserver."""
+"""Unit tests for DoubleEliminationStrategy, BracketProgressionObserver, and DE Simulation."""
+
+import random
 
 import pytest
 
 from app.domain.commands.report_result import ReportResultCommand
-from app.domain.entities import TeamEntity
-from app.domain.enums import MatchStatus, TournamentFormat
+from app.domain.entities import TeamEntity, TournamentEntity
+from app.domain.enums import MatchStatus, TournamentFormat, TournamentStatus
 from app.domain.monads import Some
+from app.domain.services.simulation_service import SimulationService
 from app.domain.services.tournament_service import (
     BracketProgressionObserver,
     TournamentService,
@@ -47,7 +50,7 @@ def test_double_elimination_round_counts(
                 assert match.home_team_id != match.away_team_id
 
 
-@pytest.mark.parametrize("team_count", [3, 4, 6, 8])
+@pytest.mark.parametrize("team_count", [2, 3, 4, 5, 6, 7, 8])
 def test_double_elimination_full_playthrough(team_count: int) -> None:
     teams = _make_teams(team_count)
     rounds = DoubleEliminationStrategy().generate(teams)
@@ -55,7 +58,6 @@ def test_double_elimination_full_playthrough(team_count: int) -> None:
     service = TournamentService()
     service.register_observer(observer)
 
-    # Play all matches round-by-round until Grand Final is completed
     for rnd in rounds:
         for match in rnd.matches:
             if match.is_bye or match.status == MatchStatus.COMPLETED:
@@ -85,12 +87,6 @@ def test_double_elimination_full_playthrough(team_count: int) -> None:
 
 @pytest.mark.parametrize("team_count", [4, 8])
 def test_double_elimination_simulation_probabilities_and_seed(team_count: int) -> None:
-    import random
-
-    from app.domain.entities import TournamentEntity
-    from app.domain.enums import TournamentStatus
-    from app.domain.services.simulation_service import SimulationService
-
     teams = _make_teams(team_count)
     rounds = DoubleEliminationStrategy().generate(teams)
     all_matches = [m for r in rounds for m in r.matches]
@@ -109,3 +105,44 @@ def test_double_elimination_simulation_probabilities_and_seed(team_count: int) -
     assert probs_a == probs_b
     assert abs(sum(probs_a.values()) - 100.0) <= 0.5
     assert all(p > 0.0 for p in probs_a.values())
+
+
+def test_double_elimination_mid_tournament_lb_team_retains_odds() -> None:
+    teams = _make_teams(4)
+    rounds = DoubleEliminationStrategy().generate(teams)
+    observer = BracketProgressionObserver(rounds)
+    service = TournamentService()
+    service.register_observer(observer)
+
+    for wb_m in rounds[0].matches:
+        ReportResultCommand(match=wb_m, home_score=2, away_score=0, allow_draws=False).execute()
+        service.notify_match_completed(wb_m)
+
+    all_matches = [m for r in rounds for m in r.matches]
+    tournament = TournamentEntity(
+        id=1,
+        name="DE Mid",
+        format=TournamentFormat.DOUBLE_ELIMINATION,
+        status=TournamentStatus.IN_PROGRESS,
+        organizer_id=1,
+    )
+    probs = SimulationService().run(tournament, teams, all_matches, iterations=200, rng=random.Random(7))
+    assert probs[2] > 0.0
+    assert probs[4] > 0.0
+
+
+def test_double_elimination_simulation_treats_live_as_unplayed() -> None:
+    teams = _make_teams(4)
+    rounds = DoubleEliminationStrategy().generate(teams)
+    rounds[0].matches[0].status = MatchStatus.LIVE
+    all_matches = [m for r in rounds for m in r.matches]
+    tournament = TournamentEntity(
+        id=1,
+        name="DE Live",
+        format=TournamentFormat.DOUBLE_ELIMINATION,
+        status=TournamentStatus.IN_PROGRESS,
+        organizer_id=1,
+    )
+    probs = SimulationService().run(tournament, teams, all_matches, iterations=100, rng=random.Random(9))
+    assert abs(sum(probs.values()) - 100.0) <= 0.5
+    assert probs[1] > 0.0 and probs[2] > 0.0

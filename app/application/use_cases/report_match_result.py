@@ -121,10 +121,20 @@ class ReportMatchResultUseCase:
             rounds = match_repo.list_rounds_with_matches(tournament.id)
 
             if (
-                tournament.format == TournamentFormat.SINGLE_ELIMINATION.value
+                tournament.format
+                in (
+                    TournamentFormat.SINGLE_ELIMINATION.value,
+                    TournamentFormat.DOUBLE_ELIMINATION.value,
+                )
                 and winner_id is not None
             ):
-                self._advance_single_elimination(rounds, match.id, winner_id, audit_logs)
+                self._advance_elimination(
+                    rounds,
+                    tournament.format,
+                    match.id,
+                    winner_id,
+                    audit_logs,
+                )
 
             teams = tournament_repo.list_teams(tournament)
             sync_standings(self.db, tournament, teams, rounds, commit=False)
@@ -153,26 +163,35 @@ class ReportMatchResultUseCase:
             audit_log=audit_logs,
         )
 
-    def _advance_single_elimination(
+    def _advance_elimination(
         self,
         rounds: list[RoundModel],
+        tournament_format: str,
         match_id: int,
         winner_id: int,
         audit_logs: list[str],
     ) -> None:
-        domain_rounds, entity_by_id, model_by_id = models_to_domain_rounds(rounds)
+        domain_rounds, entity_by_id, model_by_id = models_to_domain_rounds(
+            rounds,
+            tournament_format=tournament_format,
+        )
         tournament_service = TournamentService()
         tournament_service.register_observer(BracketProgressionObserver(domain_rounds))
         tournament_service.notify_match_completed(entity_by_id[match_id])
 
         for entity_id, entity in entity_by_id.items():
             model_row = model_by_id[entity_id]
-            if (
+            changed = (
                 model_row.home_team_id != entity.home_team_id
                 or model_row.away_team_id != entity.away_team_id
-            ):
+                or model_row.status != entity.status.value
+                or model_row.winner_id != entity.winner_id
+            )
+            if changed:
                 model_row.home_team_id = entity.home_team_id
                 model_row.away_team_id = entity.away_team_id
+                model_row.status = entity.status.value
+                model_row.winner_id = entity.winner_id
                 audit_logs.append(
                     f"Advanced winner {winner_id} to downstream match {model_row.id}"
                 )

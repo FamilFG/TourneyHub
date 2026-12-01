@@ -5,7 +5,11 @@ import pytest
 from app.domain.commands.report_result import ReportResultCommand
 from app.domain.entities import MatchEntity, TeamEntity
 from app.domain.enums import MatchStatus, TournamentFormat
-from app.domain.exceptions import InvalidStateTransitionError, ValidationError
+from app.domain.exceptions import (
+    DrawNotAllowedError,
+    InvalidStateTransitionError,
+    ValidationError,
+)
 from app.domain.monads import Nothing
 from app.domain.services.standings_service import StandingsService
 from app.domain.services.tournament_service import TournamentService
@@ -64,6 +68,31 @@ def test_correct_with_audit_logs_undo_and_replacement() -> None:
     assert len(writer.logs) == 2
     assert "Undid result for match 7" in writer.logs[0]
     assert "Reported match 7: 2-3 (winner=2)" in writer.logs[1]
+
+
+def test_correct_with_audit_is_atomic_on_invalid_replacement() -> None:
+    match = MatchEntity(
+        id=8,
+        round_number=1,
+        home_team_id=1,
+        away_team_id=2,
+        home_score=2,
+        away_score=1,
+        status=MatchStatus.COMPLETED,
+        winner_id=1,
+    )
+    with pytest.raises(DrawNotAllowedError):
+        ReportResultCommand.correct_with_audit(
+            match=match,
+            home_score=1,
+            away_score=1,
+            allow_draws=False,
+        )
+
+    assert match.home_score == 2
+    assert match.away_score == 1
+    assert match.status == MatchStatus.COMPLETED
+    assert match.winner_id == 1
 
 
 def test_start_match_valid_and_invalid_transitions() -> None:
