@@ -114,11 +114,19 @@ def test_single_elimination_full_flow_and_winner_simulation(client: TestClient) 
     assert probs[team_ids["Apex"]] == 100.0
 
 
-def test_double_elimination_end_to_end_api_flow_and_cascade(client) -> None:
-    org_headers, tournament_id, team_ids = create_ready_tournament(
+def test_double_elimination_end_to_end_api_flow_and_cascade(client: TestClient) -> None:
+    """4-team Double Elimination: WB+LB progression, mid-sim odds, cascade reset, and finish."""
+    org_headers = register_and_login(client, "de_flow_org@example.com", role="organizer")[1]
+    cap_headers = register_and_login(client, "de_flow_cap@example.com", role="captain")[1]
+
+    tournament_id, _, _ = create_seeded_tournament(
         client,
+        org_headers,
+        cap_headers,
+        ["Alpha", "Bravo", "Charlie", "Delta"],
+        name="DE Full Flow",
         tournament_format="double_elimination",
-        team_names=["Alpha", "Bravo", "Charlie", "Delta"],
+        generate_bracket=True,
     )
 
     bracket = client.get(f"/api/v1/tournaments/{tournament_id}/bracket").json()
