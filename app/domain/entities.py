@@ -1,6 +1,7 @@
 """Pure Python domain entities."""
 
 from dataclasses import dataclass
+from typing import Literal
 
 from app.domain.enums.match_status import MatchStatus
 from app.domain.enums.roles import UserRole
@@ -39,6 +40,13 @@ class MatchEntity:
     next_match_index: int | None = None
     #true if one team gets a free pass to the next round
     is_bye: bool = False
+    #explicit routing metadata for double elimination
+    bracket_side: Literal["winners", "losers", "grand_final"] = "winners"
+    next_winner_round_idx: int | None = None
+    next_winner_slot: Literal["home", "away"] | None = None
+    next_loser_round_idx: int | None = None
+    next_loser_match_idx: int | None = None
+    next_loser_slot: Literal["home", "away"] | None = None
 
 
 @dataclass
@@ -47,6 +55,7 @@ class RoundEntity:
     round_number: int
     name: str
     matches: list[MatchEntity]
+    bracket_side: Literal["winners", "losers", "grand_final"] = "winners"
 
 
 @dataclass

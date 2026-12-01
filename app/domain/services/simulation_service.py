@@ -87,7 +87,13 @@ class SimulationService:
         )
 
         for _ in range(iterations):
-            if is_knockout:
+            if tournament.format == TournamentFormat.DOUBLE_ELIMINATION:
+                winner_id = self._simulate_double_elimination(
+                    matches,
+                    generator,
+                    strengths=strengths,
+                )
+            elif is_knockout:
                 winner_id = self._simulate_knockout(matches, generator, strengths=strengths)
             else:
                 winner_id = self._simulate_round_robin(
@@ -320,3 +326,77 @@ class SimulationService:
         if final_matches:
             return final_matches[0].winner_id
         return None
+
+    def _simulate_double_elimination(
+        self,
+        matches: list[MatchEntity],
+        rng: random.Random,
+        strengths: dict[int, float] | None = None,
+    ) -> int | None:
+        if not matches:
+            return None
+
+        from dataclasses import replace
+
+        from app.domain.entities import RoundEntity
+        from app.domain.services.tournament_service import BracketProgressionObserver
+        from app.domain.strategies.double_elimination import DoubleEliminationStrategy
+
+        rounds_by_number: dict[int, list[MatchEntity]] = {}
+        for match in matches:
+            cloned = replace(match)
+            rounds_by_number.setdefault(cloned.round_number, []).append(cloned)
+
+        ordered_numbers = sorted(rounds_by_number.keys())
+        sim_rounds = [
+            RoundEntity(
+                round_number=r_num,
+                name=f"Round {r_num}",
+                matches=rounds_by_number[r_num],
+                bracket_side=rounds_by_number[r_num][0].bracket_side,
+            )
+            for r_num in ordered_numbers
+        ]
+        DoubleEliminationStrategy.wire_routing(sim_rounds)
+        observer = BracketProgressionObserver(sim_rounds)
+
+        for rnd in sim_rounds:
+            for match in rnd.matches:
+                if match.status in (MatchStatus.COMPLETED, MatchStatus.WALKOVER) or match.is_bye:
+                    if match.winner_id is not None:
+                        observer.on_match_completed(match)
+                    continue
+
+                if match.home_team_id is not None and match.away_team_id is not None:
+                    home_strength = (
+                        strengths.get(match.home_team_id, 1.0)
+                        if strengths is not None
+                        else 1.0
+                    )
+                    away_strength = (
+                        strengths.get(match.away_team_id, 1.0)
+                        if strengths is not None
+                        else 1.0
+                    )
+                    home_goals, away_goals = self._simulate_score(
+                        rng,
+                        allow_draws=False,
+                        home_strength=home_strength,
+                        away_strength=away_strength,
+                    )
+                    match.home_score = home_goals
+                    match.away_score = away_goals
+                    match.winner_id = (
+                        match.home_team_id
+                        if home_goals > away_goals
+                        else match.away_team_id
+                    )
+                    match.status = MatchStatus.COMPLETED
+                    observer.on_match_completed(match)
+                elif match.home_team_id is not None or match.away_team_id is not None:
+                    match.winner_id = match.home_team_id or match.away_team_id
+                    match.status = MatchStatus.COMPLETED
+                    observer.on_match_completed(match)
+
+        final_matches = sim_rounds[-1].matches
+        return final_matches[0].winner_id if final_matches else None

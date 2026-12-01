@@ -20,9 +20,16 @@ from app.schemas.standing import StandingResponse
 
 
 def is_bye_match(match: MatchModel) -> bool:
-    """Return True when a match represents an automatic Round 1 bye."""
+    """Return True when a match represents an automatic bye (or empty LB double-bye)."""
     has_single_team = (match.home_team_id is None) != (match.away_team_id is None)
-    return has_single_team and match.status == "completed" and match.winner_id is not None
+    is_single_bye = has_single_team and match.status == "completed" and match.winner_id is not None
+    is_empty_double_bye = (
+        match.home_team_id is None
+        and match.away_team_id is None
+        and match.status == "completed"
+        and match.winner_id is None
+    )
+    return is_single_bye or is_empty_double_bye
 
 
 def match_model_to_entity(match: MatchModel) -> MatchEntity:
@@ -42,13 +49,14 @@ def match_model_to_entity(match: MatchModel) -> MatchEntity:
 
 def models_to_domain_rounds(
     rounds: list[RoundModel],
+    tournament_format: str | None = None,
 ) -> tuple[list[RoundEntity], dict[int, MatchEntity], dict[int, MatchModel]]:
     """Build domain RoundEntity list plus lookup maps keyed by MatchModel.id."""
     domain_rounds: list[RoundEntity] = []
     entity_by_id: dict[int, MatchEntity] = {}
     model_by_id: dict[int, MatchModel] = {}
 
-    for round_row in rounds:
+    for round_row in sorted(rounds, key=lambda r: r.round_number):
         sorted_models = sorted(round_row.matches, key=lambda m: m.id)
         round_entities: list[MatchEntity] = []
         for match_idx, match_row in enumerate(sorted_models):
@@ -76,6 +84,11 @@ def models_to_domain_rounds(
             )
         )
 
+    if tournament_format == TournamentFormat.DOUBLE_ELIMINATION.value:
+        from app.domain.strategies.double_elimination import DoubleEliminationStrategy
+
+        DoubleEliminationStrategy.wire_routing(domain_rounds)
+
     return domain_rounds, entity_by_id, model_by_id
 
 
@@ -86,29 +99,33 @@ def validate_and_apply_result_command(
     away_score: int,
     result_status: str,
     requested_winner_id: int | None,
+    is_correction: bool = False,
 ) -> tuple[int, int, str, int | None, list[str]]:
     """Validate result rules via ReportResultCommand and return updated fields + audit logs."""
-    if result_status == "walkover":
-        if requested_winner_id not in (match.home_team_id, match.away_team_id):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Walkover winner_id must be one of the two teams in the match",
-            )
-        message = (
-            f"Walkover recorded for match {match.id}: "
-            f"{home_score}-{away_score} (winner={requested_winner_id})"
-        )
-        return home_score, away_score, "walkover", requested_winner_id, [message]
-
     entity = match_model_to_entity(match)
-    cmd = ReportResultCommand(
-        match=entity,
-        home_score=home_score,
-        away_score=away_score,
-        allow_draws=(tournament_format == TournamentFormat.ROUND_ROBIN.value),
-    )
+    target_status = MatchStatus(result_status)
+    allow_draws = tournament_format == TournamentFormat.ROUND_ROBIN.value
+
     try:
-        writer = cmd.execute_with_audit()
+        if is_correction:
+            writer = ReportResultCommand.correct_with_audit(
+                match=entity,
+                home_score=home_score,
+                away_score=away_score,
+                allow_draws=allow_draws,
+                result_status=target_status,
+                winner_id=requested_winner_id,
+            )
+        else:
+            cmd = ReportResultCommand(
+                match=entity,
+                home_score=home_score,
+                away_score=away_score,
+                allow_draws=allow_draws,
+                result_status=target_status,
+                winner_id=requested_winner_id,
+            )
+            writer = cmd.execute_with_audit()
     except (DrawNotAllowedError, ValidationError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

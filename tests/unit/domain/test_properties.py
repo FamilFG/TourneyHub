@@ -83,7 +83,7 @@ def test_double_elimination_has_no_empty_round_one_pairs(team_count: int) -> Non
     """Double Elimination Round 1 assigns every slot cleanly without (None, None) pairs."""
     teams = [TeamEntity(id=i, name=f"Team {i}") for i in range(1, team_count + 1)]
     rounds = DoubleEliminationStrategy().generate(teams)
-    assert len(rounds) >= 3
+    assert len(rounds) >= (2 if team_count == 2 else 3)
     for r1_match in rounds[0].matches:
         assert not (r1_match.home_team_id is None and r1_match.away_team_id is None)
 

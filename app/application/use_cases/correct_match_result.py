@@ -6,13 +6,18 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_tournament_or_404
 from app.application.use_cases._match_sync import (
     is_bye_match,
+    models_to_domain_rounds,
     resolve_tournament_status,
     sync_standings,
     validate_and_apply_result_command,
 )
 from app.core.metrics import get_metrics
 from app.core.permissions import ensure_tournament_owner_or_admin
-from app.domain.enums import TournamentFormat
+from app.domain.enums import MatchStatus, TournamentFormat
+from app.domain.services.tournament_service import (
+    BracketProgressionObserver,
+    TournamentService,
+)
 from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.models.round_model import RoundModel
 from app.infrastructure.database.models.user_model import UserModel
@@ -89,6 +94,7 @@ class CorrectMatchResultUseCase:
                 away_score=payload.away_score,
                 result_status=payload.status,
                 requested_winner_id=payload.winner_id,
+                is_correction=True,
             )
         )
         audit_logs = [
@@ -126,6 +132,14 @@ class CorrectMatchResultUseCase:
                     new_winner_id=new_winner_id,
                     audit_logs=audit_logs,
                 )
+            elif tournament.format == TournamentFormat.DOUBLE_ELIMINATION.value:
+                self._propagate_and_cascade_double_elimination(
+                    rounds=rounds,
+                    match_id=match.id,
+                    old_winner_id=old_winner_id,
+                    new_winner_id=new_winner_id,
+                    audit_logs=audit_logs,
+                )
 
             teams = tournament_repo.list_teams(tournament)
             sync_standings(self.db, tournament, teams, rounds, commit=False)
@@ -153,6 +167,130 @@ class CorrectMatchResultUseCase:
             tournament_status=tournament.status,
             audit_log=audit_logs,
         )
+
+    def _propagate_and_cascade_double_elimination(
+        self,
+        rounds: list[RoundModel],
+        match_id: int,
+        old_winner_id: int | None,
+        new_winner_id: int | None,
+        audit_logs: list[str],
+    ) -> None:
+        domain_rounds, entity_by_id, model_by_id = models_to_domain_rounds(
+            rounds,
+            tournament_format=TournamentFormat.DOUBLE_ELIMINATION.value,
+        )
+        source = entity_by_id.get(match_id)
+        if source is None:
+            return
+
+        if new_winner_id != old_winner_id:
+            if source.next_winner_round_idx is not None and source.next_match_index is not None:
+                self._reset_de_branch(
+                    domain_rounds,
+                    model_by_id,
+                    source.next_winner_round_idx,
+                    source.next_match_index,
+                    source.next_winner_slot,
+                    audit_logs,
+                )
+            if (
+                not source.is_bye
+                and source.next_loser_round_idx is not None
+                and source.next_loser_match_idx is not None
+            ):
+                self._reset_de_branch(
+                    domain_rounds,
+                    model_by_id,
+                    source.next_loser_round_idx,
+                    source.next_loser_match_idx,
+                    source.next_loser_slot,
+                    audit_logs,
+                )
+
+        ts = TournamentService()
+        ts.register_observer(BracketProgressionObserver(domain_rounds))
+        ts.notify_match_completed(source)
+
+        for entity_id, entity in entity_by_id.items():
+            model_row = model_by_id[entity_id]
+            if (
+                model_row.home_team_id != entity.home_team_id
+                or model_row.away_team_id != entity.away_team_id
+                or model_row.status != entity.status.value
+                or model_row.winner_id != entity.winner_id
+            ):
+                model_row.home_team_id = entity.home_team_id
+                model_row.away_team_id = entity.away_team_id
+                model_row.status = entity.status.value
+                model_row.winner_id = entity.winner_id
+
+    def _reset_de_branch(
+        self,
+        domain_rounds: list,
+        model_by_id: dict,
+        round_idx: int,
+        match_idx: int,
+        slot: str | None,
+        audit_logs: list[str],
+    ) -> None:
+        if not (0 <= round_idx < len(domain_rounds)):
+            return
+        matches = domain_rounds[round_idx].matches
+        if not (0 <= match_idx < len(matches)):
+            return
+
+        target = matches[match_idx]
+        if slot == "home":
+            target.home_team_id = None
+        elif slot == "away":
+            target.away_team_id = None
+
+        model_row = model_by_id.get(target.id)
+        if target.status in (MatchStatus.COMPLETED, MatchStatus.WALKOVER) and not target.is_bye:
+            target.home_score = None
+            target.away_score = None
+            target.status = MatchStatus.SCHEDULED
+            target.winner_id = None
+            if model_row is not None:
+                model_row.home_score = None
+                model_row.away_score = None
+                model_row.status = "scheduled"
+                model_row.winner_id = None
+                model_row.version += 1
+            audit_logs.append(
+                f"Reset downstream match {target.id} in {domain_rounds[round_idx].name} to scheduled"
+            )
+        elif target.is_bye and target.status == MatchStatus.COMPLETED:
+            target.is_bye = False
+            target.status = MatchStatus.SCHEDULED
+            target.winner_id = None
+            if model_row is not None:
+                model_row.status = "scheduled"
+                model_row.winner_id = None
+
+        if target.next_winner_round_idx is not None and target.next_match_index is not None:
+            self._reset_de_branch(
+                domain_rounds,
+                model_by_id,
+                target.next_winner_round_idx,
+                target.next_match_index,
+                target.next_winner_slot,
+                audit_logs,
+            )
+        if (
+            not target.is_bye
+            and target.next_loser_round_idx is not None
+            and target.next_loser_match_idx is not None
+        ):
+            self._reset_de_branch(
+                domain_rounds,
+                model_by_id,
+                target.next_loser_round_idx,
+                target.next_loser_match_idx,
+                target.next_loser_slot,
+                audit_logs,
+            )
 
     def _propagate_and_cascade_correction(
         self,
