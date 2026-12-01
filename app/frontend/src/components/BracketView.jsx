@@ -4,11 +4,14 @@ import { EditIcon, TeamMonogram } from "./Icons.jsx";
 function MatchCard({ match, teamNames, isOwner, canEditTournament, onSelectMatch }) {
   const hasHome = match.home_team_id !== null && match.home_team_id !== undefined;
   const hasAway = match.away_team_id !== null && match.away_team_id !== undefined;
-  const isBye =
+  const hasWinner = match.winner_id !== null && match.winner_id !== undefined;
+  const isSingleBye =
     hasHome !== hasAway &&
     (match.status === "completed" || match.status === "walkover") &&
-    match.winner_id !== null &&
-    match.winner_id !== undefined;
+    hasWinner;
+  const isEmptyDoubleBye =
+    !hasHome && !hasAway && match.status === "completed" && !hasWinner;
+  const isBye = isSingleBye || isEmptyDoubleBye;
   const canSubmit = isOwner && canEditTournament && hasHome && hasAway;
   const isDone = match.status === "completed" || match.status === "walkover";
 

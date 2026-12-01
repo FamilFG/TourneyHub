@@ -49,6 +49,9 @@ APP_DESCRIPTION = (
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
     settings = get_settings()
+    settings.validate_production_security()
+    settings.validate_production_security()
+    settings.validate_production_security()
     configure_logging(settings.debug)
 
     application = FastAPI(

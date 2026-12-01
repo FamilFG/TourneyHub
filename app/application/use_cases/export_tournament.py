@@ -14,10 +14,19 @@ from app.infrastructure.database.models.user_model import UserModel
 from app.infrastructure.repositories.match_repository import MatchRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
 
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
 
 def _slugify(name: str, fallback_id: int) -> str:
     slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
     return slug or f"tournament_{fallback_id}"
+
+
+def _sanitize_csv_cell(value: str) -> str:
+    """Neutralize spreadsheet formula triggers (CWE-1236) when exporting untrusted text."""
+    if value and value[0] in CSV_FORMULA_PREFIXES:
+        return f"'{value}"
+    return value
 
 
 class ExportTournamentUseCase:
@@ -67,7 +76,7 @@ class ExportTournamentUseCase:
                     [
                         row.position,
                         row.team_id,
-                        row.team_name or f"Team {row.team_id}",
+                        _sanitize_csv_cell(row.team_name or f"Team {row.team_id}"),
                         row.played,
                         row.wins,
                         row.draws,
@@ -117,14 +126,14 @@ class ExportTournamentUseCase:
                     writer.writerow(
                         [
                             round_row.round_number,
-                            round_row.name,
+                            _sanitize_csv_cell(round_row.name),
                             match.id,
-                            home_name,
-                            away_name,
+                            _sanitize_csv_cell(home_name),
+                            _sanitize_csv_cell(away_name),
                             "" if match.home_score is None else match.home_score,
                             "" if match.away_score is None else match.away_score,
                             match.status,
-                            winner_name,
+                            _sanitize_csv_cell(winner_name),
                             match.version,
                         ]
                     )

@@ -23,9 +23,9 @@ class UserRepository:
         stmt = select(UserModel).where(func.lower(UserModel.email) == normalized)
         return self.db.scalar(stmt)
 
-    def list_all(self) -> list[UserModel]:
-        """Return all users ordered by id."""
-        stmt = select(UserModel).order_by(UserModel.id)
+    def list_all(self, limit: int = 100, offset: int = 0) -> list[UserModel]:
+        """Return registered users ordered by id with pagination."""
+        stmt = select(UserModel).order_by(UserModel.id).offset(offset).limit(limit)
         return list(self.db.scalars(stmt))
 
     def create(self, email: str, password_hash: str, role: str) -> UserModel:
@@ -46,11 +46,12 @@ class UserRepository:
         email: str | None = None,
         password_hash: str | None = None,
     ) -> UserModel:
-        """Update mutable user fields and persist changes."""
+        """Update mutable user fields and revoke prior tokens on password change."""
         if email is not None:
             user.email = email.strip().lower()
         if password_hash is not None:
             user.password_hash = password_hash
+            user.token_version = (user.token_version or 0) + 1
         self.db.commit()
         self.db.refresh(user)
         return user

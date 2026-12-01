@@ -6,13 +6,19 @@ from app.api.deps import (
     CurrentUser,
     DbSession,
     OptionalCurrentUser,
+    get_tournament_or_404,
     get_visible_tournament_or_404,
 )
+from app.application.use_cases._match_sync import match_model_to_entity
 from app.application.use_cases.correct_match_result import CorrectMatchResultUseCase
 from app.application.use_cases.generate_bracket import GenerateBracketUseCase
 from app.application.use_cases.get_bracket import GetBracketUseCase
 from app.application.use_cases.report_match_result import ReportMatchResultUseCase
+from app.core.permissions import ensure_tournament_owner_or_admin
+from app.domain.exceptions import InvalidStateTransitionError, ValidationError
+from app.domain.services.tournament_service import TournamentService
 from app.infrastructure.database.models.match_model import MatchModel
+from app.infrastructure.repositories.audit_log_repository import AuditLogRepository
 from app.infrastructure.repositories.match_repository import MatchRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
 from app.schemas.match import (
@@ -93,6 +99,61 @@ def get_match(
         match.tournament_id,
         current_user,
     )
+    return match
+
+
+@router.post(
+    "/matches/{match_id}/start",
+    response_model=MatchResponse,
+    tags=["matches"],
+)
+def start_match(
+    match_id: int,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> MatchModel:
+    """Transition a scheduled match with two assigned teams into live status."""
+    match_repo = MatchRepository(db)
+    tournament_repo = TournamentRepository(db)
+
+    match = match_repo.get_by_id(match_id)
+    if match is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Match not found",
+        )
+    tournament = get_tournament_or_404(tournament_repo, match.tournament_id)
+    ensure_tournament_owner_or_admin(current_user, tournament)
+
+    if tournament.status not in ("seeded", "in_progress"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot start a match while tournament is '{tournament.status}'",
+        )
+
+    entity = match_model_to_entity(match)
+    try:
+        writer = TournamentService().start_match(entity)
+    except (ValidationError, InvalidStateTransitionError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    match.status = entity.status.value
+    match.version += 1
+    if tournament.status == "seeded":
+        tournament.status = "in_progress"
+    AuditLogRepository(db).record_many(
+        tournament.id,
+        "match_started",
+        list(writer.logs),
+        match_id=match.id,
+        actor=current_user,
+        commit=False,
+    )
+    db.commit()
+    db.refresh(match)
     return match
 
 

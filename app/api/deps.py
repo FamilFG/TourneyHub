@@ -35,11 +35,12 @@ def _resolve_user_from_token(token: str, db: Session) -> UserModel:
         payload = decode_access_token(token)
         subject = payload.get("sub")
         user_id = int(subject)
+        token_version = int(payload.get("tv", 0))
     except (TypeError, ValueError) as exc:
         raise auth_error from exc
 
     user = UserRepository(db).get_by_id(user_id)
-    if user is None:
+    if user is None or int(user.token_version) != token_version:
         raise auth_error
     return user
 
@@ -62,10 +63,13 @@ def get_optional_current_user(
     credentials: BearerCredentials,
     db: DbSession,
 ) -> UserModel | None:
-    """Return the authenticated user if a token is sent, otherwise None."""
+    """Return the authenticated user if a valid token is sent, otherwise None."""
     if credentials is None:
         return None
-    return _resolve_user_from_token(credentials.credentials, db)
+    try:
+        return _resolve_user_from_token(credentials.credentials, db)
+    except HTTPException:
+        return None
 
 
 CurrentUser = Annotated[UserModel, Depends(get_current_user)]

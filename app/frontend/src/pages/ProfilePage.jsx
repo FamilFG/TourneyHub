@@ -7,7 +7,7 @@ import { RoleBadge } from "../components/Badges.jsx";
 import { useFeatures } from "../context/FeaturesContext.jsx";
 
 export default function ProfilePage() {
-  const { user, loading, refreshUser } = useAuth();
+  const { user, loading, refreshUser, login } = useAuth();
   const { features, version, release_channel: releaseChannel } = useFeatures();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -45,7 +45,11 @@ export default function ProfilePage() {
     }
     try {
       await api.updateMe(changes);
-      await refreshUser();
+      if (changes.password) {
+        await login(changes.email || user.email, changes.password);
+      } else {
+        await refreshUser();
+      }
       setEmail("");
       setPassword("");
       setSuccess("Profile updated.");

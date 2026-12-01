@@ -124,14 +124,6 @@ export default function CreateTournamentPage() {
               );
             })}
           </div>
-          {format === "double_elimination" && features.double_elimination && (
-            <div style={{ marginTop: 10 }}>
-              <Alert type="warning">
-                Double Elimination is currently experimental — full Winners/Losers
-                bracket progression and simulation are being finalized.
-              </Alert>
-            </div>
-          )}
         </div>
 
         <div className="btn-row" style={{ justifyContent: "flex-end", marginTop: 6 }}>

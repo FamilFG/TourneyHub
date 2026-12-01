@@ -1,6 +1,7 @@
 """User profile and admin user listing endpoints."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.core.security import hash_password
@@ -33,10 +34,22 @@ def update_own_profile(
                 detail="An account with this email already exists",
             )
     new_hash = hash_password(payload.password) if payload.password is not None else None
-    return repo.update(current_user, email=payload.email, password_hash=new_hash)
+    try:
+        return repo.update(current_user, email=payload.email, password_hash=new_hash)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        ) from exc
 
 
 @router.get("/admin/users", response_model=list[UserResponse], tags=["admin"])
-def list_users(_: AdminUser, db: DbSession) -> list[UserModel]:
-    """List all registered users (admin only)."""
-    return UserRepository(db).list_all()
+def list_users(
+    _: AdminUser,
+    db: DbSession,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[UserModel]:
+    """List registered users with pagination (admin only)."""
+    return UserRepository(db).list_all(limit=limit, offset=offset)

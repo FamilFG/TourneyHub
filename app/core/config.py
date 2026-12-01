@@ -4,6 +4,8 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_INSECURE_SECRET_KEY = "replace-this-for-local-development"
+
 
 class Settings(BaseSettings):
     """Typed application settings loaded from environment variables."""
@@ -12,7 +14,7 @@ class Settings(BaseSettings):
     environment: str = "local"
     release_channel: str = "stable"
     debug: bool = True
-    secret_key: str = "replace-this-for-local-development"
+    secret_key: str = DEFAULT_INSECURE_SECRET_KEY
     database_url: str = "postgresql+psycopg://tourneyhub:tourneyhub@localhost:5432/tourneyhub"
     access_token_expire_minutes: int = 30
     cors_origins: str = (
@@ -43,6 +45,15 @@ class Settings(BaseSettings):
             "csv_export": self.feature_csv_export,
             "double_elimination": self.feature_double_elimination,
         }
+
+    def validate_production_security(self) -> None:
+        """Refuse to boot in production with the placeholder or weak JWT secret."""
+        if self.environment.strip().lower() == "production" and (
+            self.secret_key == DEFAULT_INSECURE_SECRET_KEY or len(self.secret_key) < 32
+        ):
+            raise RuntimeError(
+                "Insecure SECRET_KEY is not allowed in production environment"
+            )
 
 
 @lru_cache
