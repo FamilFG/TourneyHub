@@ -89,6 +89,7 @@ class CorrectMatchResultUseCase:
                 away_score=payload.away_score,
                 result_status=payload.status,
                 requested_winner_id=payload.winner_id,
+                is_correction=True,
             )
         )
         audit_logs = [

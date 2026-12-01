@@ -86,29 +86,33 @@ def validate_and_apply_result_command(
     away_score: int,
     result_status: str,
     requested_winner_id: int | None,
+    is_correction: bool = False,
 ) -> tuple[int, int, str, int | None, list[str]]:
     """Validate result rules via ReportResultCommand and return updated fields + audit logs."""
-    if result_status == "walkover":
-        if requested_winner_id not in (match.home_team_id, match.away_team_id):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Walkover winner_id must be one of the two teams in the match",
-            )
-        message = (
-            f"Walkover recorded for match {match.id}: "
-            f"{home_score}-{away_score} (winner={requested_winner_id})"
-        )
-        return home_score, away_score, "walkover", requested_winner_id, [message]
-
     entity = match_model_to_entity(match)
-    cmd = ReportResultCommand(
-        match=entity,
-        home_score=home_score,
-        away_score=away_score,
-        allow_draws=(tournament_format == TournamentFormat.ROUND_ROBIN.value),
-    )
+    target_status = MatchStatus(result_status)
+    allow_draws = tournament_format == TournamentFormat.ROUND_ROBIN.value
+
     try:
-        writer = cmd.execute_with_audit()
+        if is_correction:
+            writer = ReportResultCommand.correct_with_audit(
+                match=entity,
+                home_score=home_score,
+                away_score=away_score,
+                allow_draws=allow_draws,
+                result_status=target_status,
+                winner_id=requested_winner_id,
+            )
+        else:
+            cmd = ReportResultCommand(
+                match=entity,
+                home_score=home_score,
+                away_score=away_score,
+                allow_draws=allow_draws,
+                result_status=target_status,
+                winner_id=requested_winner_id,
+            )
+            writer = cmd.execute_with_audit()
     except (DrawNotAllowedError, ValidationError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
