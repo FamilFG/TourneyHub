@@ -1,0 +1,205 @@
+import { StatusBadge } from "./Badges.jsx";
+import { EditIcon, TeamMonogram } from "./Icons.jsx";
+
+function MatchCard({ match, teamNames, isOwner, canEditTournament, onSelectMatch }) {
+  const hasHome = match.home_team_id !== null && match.home_team_id !== undefined;
+  const hasAway = match.away_team_id !== null && match.away_team_id !== undefined;
+  const isBye =
+    hasHome !== hasAway &&
+    (match.status === "completed" || match.status === "walkover") &&
+    match.winner_id !== null &&
+    match.winner_id !== undefined;
+  const canSubmit = isOwner && canEditTournament && hasHome && hasAway;
+  const isDone = match.status === "completed" || match.status === "walkover";
+
+  const homeName = hasHome ? teamNames[match.home_team_id] ?? `Team #${match.home_team_id}` : null;
+  const awayName = hasAway ? teamNames[match.away_team_id] ?? `Team #${match.away_team_id}` : null;
+
+  const homeLabel = homeName ?? (isBye ? "BYE" : "TBD");
+  const awayLabel = awayName ?? (isBye ? "BYE" : "TBD");
+
+  const homeWin = Boolean(match.winner_id && match.winner_id === match.home_team_id);
+  const awayWin = Boolean(match.winner_id && match.winner_id === match.away_team_id);
+
+  return (
+    <div className="match-card">
+      <div className="match-card-header">
+        <span className="mono">
+          M#{match.id} · v{match.version}
+        </span>
+        {isBye ? <span className="badge">BYE</span> : <StatusBadge status={match.status} />}
+      </div>
+
+      <div
+        className={`match-team ${homeWin ? "is-winner" : awayWin ? "is-loser" : ""} ${!hasHome ? "is-tbd" : ""}`}
+      >
+        <div className="match-team-name">
+          <TeamMonogram name={homeName} muted={!hasHome} size="sm" />
+          <span className="match-team-label">{homeLabel}</span>
+        </div>
+        <span className="match-score">
+          {match.home_score !== null && match.home_score !== undefined
+            ? match.home_score
+            : isBye && homeWin
+            ? "W"
+            : "–"}
+        </span>
+      </div>
+
+      <div
+        className={`match-team ${awayWin ? "is-winner" : homeWin ? "is-loser" : ""} ${!hasAway ? "is-tbd" : ""}`}
+      >
+        <div className="match-team-name">
+          <TeamMonogram name={awayName} muted={!hasAway} size="sm" />
+          <span className="match-team-label">{awayLabel}</span>
+        </div>
+        <span className="match-score">
+          {match.away_score !== null && match.away_score !== undefined
+            ? match.away_score
+            : isBye && awayWin
+            ? "W"
+            : "–"}
+        </span>
+      </div>
+
+      {canSubmit && (
+        <div className="match-card-actions">
+          <span className="muted small mono">
+            {isDone ? "FINAL" : "OPEN"}
+          </span>
+          <button
+            type="button"
+            className={`btn btn-small ${isDone ? "btn-secondary" : ""}`}
+            onClick={() => onSelectMatch(match)}
+          >
+            <EditIcon size={12} />
+            {isDone ? "Correct" : "Enter Result"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function groupIntoPairs(matches) {
+  const pairs = [];
+  for (let i = 0; i < matches.length; i += 2) {
+    pairs.push(matches.slice(i, i + 2));
+  }
+  return pairs;
+}
+
+export default function BracketView({
+  bracket,
+  teams,
+  isOwner,
+  tournamentStatus,
+  onSelectMatch,
+}) {
+  if (!bracket || !bracket.rounds || bracket.rounds.length === 0) {
+    return (
+      <div className="card">
+        <h3>Bracket &amp; Match Schedule</h3>
+        <p className="muted">
+          No schedule generated yet. Register at least 2 teams and click{" "}
+          <strong>Generate Bracket</strong> once registration opens.
+        </p>
+      </div>
+    );
+  }
+
+  const teamNames = Object.fromEntries(teams.map((t) => [t.id, t.name]));
+  const canEditTournament =
+    tournamentStatus !== "cancelled" && tournamentStatus !== "draft";
+  const isTree =
+    bracket.format === "single_elimination" ||
+    bracket.format === "double_elimination";
+
+  return (
+    <div className="card">
+      <div className="page-header" style={{ marginBottom: 12 }}>
+        <div>
+          <h3>{isTree ? "Elimination Bracket" : "Matchday Schedule"}</h3>
+          <div className="muted small">
+            {bracket.rounds.length} round(s) ·{" "}
+            {isOwner
+              ? "Click Enter Result or Correct on any active fixture"
+              : "Live scores and automatic progression"}
+          </div>
+        </div>
+      </div>
+
+      {isTree ? (
+        <div className="bracket-scroll">
+          <div className="bracket-columns">
+            {bracket.rounds.map((round, roundIdx) => {
+              const nextRound = bracket.rounds[roundIdx + 1];
+              const feedsHalf =
+                nextRound &&
+                round.matches.length >= 2 &&
+                nextRound.matches.length * 2 === round.matches.length;
+
+              return (
+                <div key={round.id} className="bracket-round">
+                  <div className="bracket-round-title">{round.name}</div>
+                  <div className="bracket-matches-col">
+                    {feedsHalf
+                      ? groupIntoPairs(round.matches).map((pair, pairIdx) => (
+                          <div
+                            key={`${round.id}-pair-${pairIdx}`}
+                            className={`bracket-pair ${pair.length === 2 ? "has-connector" : ""}`}
+                          >
+                            {pair.map((match) => (
+                              <MatchCard
+                                key={match.id}
+                                match={match}
+                                teamNames={teamNames}
+                                isOwner={isOwner}
+                                canEditTournament={canEditTournament}
+                                onSelectMatch={onSelectMatch}
+                              />
+                            ))}
+                          </div>
+                        ))
+                      : round.matches.map((match) => (
+                          <MatchCard
+                            key={match.id}
+                            match={match}
+                            teamNames={teamNames}
+                            isOwner={isOwner}
+                            canEditTournament={canEditTournament}
+                            onSelectMatch={onSelectMatch}
+                          />
+                        ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          {bracket.rounds.map((round) => (
+            <div key={round.id}>
+              <div className="bracket-round-title" style={{ marginBottom: 10 }}>
+                {round.name}
+              </div>
+              <div className="round-grid">
+                {round.matches.map((match) => (
+                  <MatchCard
+                    key={match.id}
+                    match={match}
+                    teamNames={teamNames}
+                    isOwner={isOwner}
+                    canEditTournament={canEditTournament}
+                    onSelectMatch={onSelectMatch}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

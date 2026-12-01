@@ -1,15 +1,16 @@
-import { Routes, Route, Link } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar.jsx";
-import TournamentsListPage from "./pages/TournamentsListPage.jsx";
+import AdminPage from "./pages/AdminPage.jsx";
 import CreateTournamentPage from "./pages/CreateTournamentPage.jsx";
-import TournamentDetailPage from "./pages/TournamentDetailPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
-import RegisterPage from "./pages/RegisterPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
+import RegisterPage from "./pages/RegisterPage.jsx";
+import TournamentDetailPage from "./pages/TournamentDetailPage.jsx";
+import TournamentsListPage from "./pages/TournamentsListPage.jsx";
 
 export default function App() {
   return (
-    <>
+    <div className="app-shell">
       <Navbar />
       <main className="container">
         <Routes>
@@ -19,17 +20,21 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route
             path="*"
             element={
-              <div className="card">
-                <h2>Page not found</h2>
-                <Link to="/">Back to tournaments</Link>
+              <div className="card narrow center-text">
+                <h2>404 — Page not found</h2>
+                <p className="muted">The requested route does not exist.</p>
+                <Link to="/" className="btn">
+                  Back to tournaments
+                </Link>
               </div>
             }
           />
         </Routes>
       </main>
-    </>
+    </div>
   );
 }
