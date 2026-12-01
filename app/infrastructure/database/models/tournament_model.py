@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.infrastructure.database.base import Base
 
 if TYPE_CHECKING:
+    from app.infrastructure.database.models.audit_log_model import AuditLogModel
     from app.infrastructure.database.models.match_model import MatchModel
     from app.infrastructure.database.models.round_model import RoundModel
     from app.infrastructure.database.models.standing_model import StandingModel
@@ -73,5 +74,8 @@ class TournamentModel(Base):
     )
     standings: Mapped[list["StandingModel"]] = relationship(
         back_populates="tournament",
+        cascade="all, delete-orphan",
+    )
+    audit_logs: Mapped[list["AuditLogModel"]] = relationship(
         cascade="all, delete-orphan",
     )

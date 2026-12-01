@@ -1,8 +1,13 @@
 """Database repository for teams."""
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.infrastructure.database.models.team_model import TeamModel
+from app.infrastructure.database.models.tournament_model import (
+    TournamentModel,
+    tournament_teams,
+)
 
 
 class TeamRepository:
@@ -15,6 +20,16 @@ class TeamRepository:
     def get_by_id(self, team_id: int) -> TeamModel | None:
         """Return a team by primary key or None."""
         return self.db.get(TeamModel, team_id)
+
+    def list_tournaments(self, team_id: int) -> list[TournamentModel]:
+        """Return tournaments that this team is registered in."""
+        stmt = (
+            select(TournamentModel)
+            .join(tournament_teams, TournamentModel.id == tournament_teams.c.tournament_id)
+            .where(tournament_teams.c.team_id == team_id)
+            .order_by(TournamentModel.id)
+        )
+        return list(self.db.scalars(stmt))
 
     def create(
         self,

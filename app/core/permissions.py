@@ -15,6 +15,15 @@ ALLOWED_TOURNAMENT_TRANSITIONS: dict[str, set[str]] = {
     "cancelled": set(),
 }
 
+MANUAL_TOURNAMENT_TRANSITIONS: dict[str, set[str]] = {
+    "draft": {"registration", "cancelled"},
+    "registration": {"cancelled"},
+    "seeded": {"cancelled"},
+    "in_progress": {"cancelled"},
+    "finished": set(),
+    "cancelled": set(),
+}
+
 
 def ensure_roles(user: UserModel, allowed_roles: set[str]) -> None:
     """Raise 403 if the user's role is not in allowed_roles."""
@@ -68,5 +77,19 @@ def validate_tournament_transition(current_status: str, new_status: str) -> None
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
                 f"Cannot transition tournament from '{current_status}' to '{new_status}'"
+            ),
+        )
+
+
+def validate_manual_tournament_transition(current_status: str, new_status: str) -> None:
+    """Raise 400 if a manual PATCH transition skips bracket generation or match play."""
+    if new_status == current_status:
+        return
+    allowed = MANUAL_TOURNAMENT_TRANSITIONS.get(current_status, set())
+    if new_status not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Cannot manually transition tournament from '{current_status}' to '{new_status}'"
             ),
         )

@@ -1,6 +1,7 @@
 """Authentication endpoints."""
 
 from fastapi import APIRouter, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.security import create_access_token, hash_password, verify_password
@@ -25,11 +26,18 @@ def register(payload: RegisterRequest, db: DbSession) -> UserModel:
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email already exists",
         )
-    return repo.create(
-        email=payload.email,
-        password_hash=hash_password(payload.password),
-        role=payload.role,
-    )
+    try:
+        return repo.create(
+            email=payload.email,
+            password_hash=hash_password(payload.password),
+            role=payload.role,
+        )
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        ) from exc
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -42,7 +50,11 @@ def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    token = create_access_token(subject=str(user.id), role=user.role)
+    token = create_access_token(
+        subject=str(user.id),
+        role=user.role,
+        token_version=user.token_version,
+    )
     return TokenResponse(access_token=token)
 
 

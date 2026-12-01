@@ -1,6 +1,6 @@
 """Monte Carlo tournament simulation endpoints."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentUser, DbSession, OptionalCurrentUser
 from app.application.use_cases.run_simulation import RunSimulationUseCase
@@ -14,6 +14,8 @@ from app.schemas.simulation import (
 )
 
 router = APIRouter()
+
+ANONYMOUS_WHAT_IF_MAX_ITERATIONS = 10_000
 
 
 @router.post(
@@ -65,6 +67,14 @@ def run_what_if_simulation(
     """Run a read-only what-if simulation comparing baseline vs hypothetical scores."""
     settings = get_settings()
     ensure_feature_enabled("what_if_simulation", settings.feature_what_if_simulation)
+    if current_user is None and payload.iterations > ANONYMOUS_WHAT_IF_MAX_ITERATIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Anonymous what-if simulations are limited to 10,000 iterations; "
+                "sign in for higher counts."
+            ),
+        )
     if payload.strength_mode == "form":
         ensure_feature_enabled(
             "form_strength_simulation",

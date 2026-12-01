@@ -41,12 +41,14 @@ function stepState(stepKey, currentStatus) {
 function isByeMatch(match) {
   const hasHome = match.home_team_id !== null && match.home_team_id !== undefined;
   const hasAway = match.away_team_id !== null && match.away_team_id !== undefined;
-  return (
+  const hasWinner = match.winner_id !== null && match.winner_id !== undefined;
+  const isSingleBye =
     hasHome !== hasAway &&
     (match.status === "completed" || match.status === "walkover") &&
-    match.winner_id !== null &&
-    match.winner_id !== undefined
-  );
+    hasWinner;
+  const isEmptyDoubleBye =
+    !hasHome && !hasAway && match.status === "completed" && !hasWinner;
+  return isSingleBye || isEmptyDoubleBye;
 }
 
 export default function TournamentDetailPage() {

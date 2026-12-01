@@ -73,6 +73,9 @@ async function request(path, { method = "GET", body } = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && token && path !== "/auth/login") {
+      setToken(null);
+    }
     throw new ApiError(
       response.status,
       formatDetail(data?.detail, response.status)
