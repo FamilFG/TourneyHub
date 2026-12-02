@@ -17,7 +17,7 @@ from app.application.use_cases.run_simulation import RunSimulationUseCase
 from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.models.round_model import RoundModel
 from app.infrastructure.database.models.tournament_model import TournamentModel
-from app.infrastructure.database.session import SessionLocal
+from app.infrastructure.database.session import get_session_factory
 from app.infrastructure.workers.simulation_worker import SimulationWorker
 from app.schemas.simulation import SimulationRunRequest
 
@@ -42,8 +42,9 @@ def run_once(worker: SimulationWorker | None = None) -> int:
     cache = get_simulation_cache()
     iterations = int(os.getenv("WORKER_SIM_ITERATIONS", "2000"))
     processed = 0
+    session_factory = get_session_factory()
 
-    with SessionLocal() as db:
+    with session_factory() as db:
         tournaments = (
             db.query(TournamentModel)
             .filter(TournamentModel.status.notin_(("draft", "registration", "cancelled")))
