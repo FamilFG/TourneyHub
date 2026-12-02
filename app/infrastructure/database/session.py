@@ -13,7 +13,9 @@ from app.core.config import get_settings
 def get_engine() -> Engine:
     """Create and cache the SQLAlchemy database engine."""
     settings = get_settings()
-    return create_engine(settings.database_url, pool_pre_ping=True)
+    db_url = settings.get_database_url()
+    connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
+    return create_engine(db_url, pool_pre_ping=True, connect_args=connect_args)
 
 
 @lru_cache

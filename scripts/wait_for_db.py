@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 def _parse_db_target(database_url: str) -> tuple[str, int]:
     cleaned_url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    cleaned_url = cleaned_url.replace("postgres://", "postgresql://", 1)
     parsed = urlparse(cleaned_url)
     host = parsed.hostname or os.getenv("POSTGRES_HOST", "db")
     port = parsed.port or int(os.getenv("POSTGRES_PORT", "5432"))
@@ -18,6 +19,9 @@ def wait_for_postgres(timeout_seconds: int = 60, interval_seconds: float = 1.0) 
         "DATABASE_URL",
         "postgresql+psycopg://tourneyhub:tourneyhub@db:5432/tourneyhub",
     )
+    if database_url.startswith("sqlite"):
+        print("SQLite database configured; skipping PostgreSQL TCP wait.")
+        return
     host, port = _parse_db_target(database_url)
     deadline = time.monotonic() + timeout_seconds
     last_error: Exception | None = None

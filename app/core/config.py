@@ -7,6 +7,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_INSECURE_SECRET_KEY = "replace-this-for-local-development"
 
 
+def normalize_database_url(database_url: str) -> str:
+    """Ensure Render/platform postgres URLs use SQLAlchemy's psycopg3 dialect."""
+    if database_url.startswith("postgres://"):
+        return "postgresql+psycopg://" + database_url[len("postgres://") :]
+    if database_url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + database_url[len("postgresql://") :]
+    return database_url
+
+
 class Settings(BaseSettings):
     """Typed application settings loaded from environment variables."""
 
@@ -32,6 +41,10 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
+
+    def get_database_url(self) -> str:
+        """Return normalized SQLAlchemy database URL."""
+        return normalize_database_url(self.database_url)
 
     def get_cors_origins(self) -> list[str]:
         """Parse comma-separated CORS origins into a clean list."""
