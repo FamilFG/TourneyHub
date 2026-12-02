@@ -45,6 +45,13 @@ def test_health_readiness_and_observability_headers(client: TestClient) -> None:
     assert ready_body["database"] == "up"
     assert ready_body["version"] == APP_VERSION
 
+    head_health = client.head("/health")
+    assert head_health.status_code == 200
+    assert head_health.headers["X-App-Version"] == APP_VERSION
+
+    head_ready = client.head("/ready")
+    assert head_ready.status_code == 200
+
 
 def test_readiness_returns_503_when_database_unavailable(client: TestClient) -> None:
     """Verify /ready reports 503 not_ready cleanly if DB connectivity fails."""

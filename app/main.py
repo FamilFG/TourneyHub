@@ -123,6 +123,11 @@ def create_app() -> FastAPI:
             "version": APP_VERSION,
         }
 
+    @application.head("/health", tags=["health"], include_in_schema=False)
+    def health_check_head() -> Response:
+        """Support HEAD liveness probes used by UptimeRobot free monitors."""
+        return Response(status_code=200)
+
     @application.get("/ready", tags=["health"])
     def readiness_check(db: DbSession) -> Response:
         """Verify database connectivity before accepting production traffic."""
@@ -148,6 +153,15 @@ def create_app() -> FastAPI:
                 "version": APP_VERSION,
             },
         )
+
+    @application.head("/ready", tags=["health"], include_in_schema=False)
+    def readiness_check_head(db: DbSession) -> Response:
+        """Support HEAD readiness probes."""
+        try:
+            db.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return Response(status_code=503)
+        return Response(status_code=200)
 
     @application.get("/metrics", tags=["monitoring"], include_in_schema=False)
     def prometheus_metrics() -> PlainTextResponse:
