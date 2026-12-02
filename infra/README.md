@@ -1,9 +1,12 @@
 # TourneyHub Infrastructure & Canary Rollback Guide
 
 ## Ports & Services
-- **Nginx Reverse Proxy:** `http://localhost:8080` (proxies `/`, `/api/*`, `/docs`, `/health`, `/metrics`)
+- **Nginx Reverse Proxy:** `http://localhost:8080` (routes `/` to React SPA `frontend`, proxies `/api/*`, `/docs`, `/health`, `/ready`, `/metrics`, and enforces rate limiting on `/api/v1/auth/` and `/simulation/what-if`)
+- **Frontend SPA:** internal `frontend:80` (multi-stage React 18 / Vite 5 build served via Nginx)
 - **API v1 (Stable):** `http://localhost:8000` (`weight=8` in Nginx upstream)
 - **API v2 (Canary):** internal `api-v2:8000` (`weight=2` in Nginx upstream)
+- **Simulation Worker:** internal `worker` (background Monte Carlo precomputation loop populating Redis snapshots)
+- **Redis 7:** `localhost:6379` (backing `SimulationCache` with fallback to in-memory cache)
 - **Prometheus:** `http://localhost:9090` (scrapes `/metrics` every `5s`)
 - **Grafana:** `http://localhost:3001` (proxies to container port `3000`)
 - **PostgreSQL 16:** `localhost:5432`

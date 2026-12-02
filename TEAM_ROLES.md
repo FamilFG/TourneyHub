@@ -16,7 +16,7 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 | **2** | **Yusif** | Tournament Engine (Pure Python Domain) | `app/domain/`, `tests/unit/domain/`, `docs/refactoring.md` | Entities & enums, `BracketStrategy` (`RoundRobinStrategy`, `SingleEliminationStrategy`, optional `DoubleEliminationStrategy`), `StandingsService` + tie-breakers, OOP Design Patterns, Monads, Refactoring report, Monte Carlo simulator (Should-have), domain unit & property-based tests |
 | **3** | **Kamran** | Frontend UI & Demo Seed Data | `app/frontend/`, `scripts/seed_demo_data.py` | React Web UI connected to FastAPI `/api/v1` (login/register, tournament list & creation, team registration, schedule/bracket view, standings table, match result entry, public spectator page), demo seeding script, optional simulator UI |
 | **4** | **Danil** | Documentation, UML Diagrams & Presentation | `docs/requirements.md`, `docs/product-backlog.md`, `docs/project-plan.md`, `docs/risk-register.md`, `docs/architecture.md`, `docs/database.md`, `docs/api.md`, `docs/uml/` | SRS & user stories, MoSCoW product backlog, sprint/project plan & risk register, all 7 UML diagrams in `docs/uml/`, final demo slides & presentation script |
-| **5** | **Tural** | DevOps, CI/CD & QA Testing | `docker-compose.yml`, `infra/`, `.github/workflows/ci.yml`, `tests/integration/`, `tests/regression/`, `tests/conftest.py`, `docs/test-plan.md`, `docs/reports/` | Docker & Docker Compose (`api`, `db`, `nginx`, `prometheus`, `grafana`, simulation `worker`), GitHub Actions CI (`pytest` + linter), test plan, API/DB integration tests, edge-case regression tests, coverage & defect reports |
+| **5** | **Tural** | DevOps, CI/CD & QA Testing | `docker-compose.yml`, `infra/`, `.github/workflows/ci.yml`, `tests/integration/`, `tests/regression/`, `tests/conftest.py`, `docs/test-plan.md`, `docs/reports/` | Docker & Docker Compose (`db`, `redis`, `api`, `api-v2`, `worker`, `frontend`, `nginx`, `prometheus`, `grafana`), GitHub Actions CI (`pytest` + `ruff` + build gates), test plan, integration & regression tests, coverage & defect reports |
 
 ---
 
@@ -38,7 +38,7 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 - [x] Wire remaining `app/application/use_cases/` and endpoints (`/matches/{id}/result` POST & PATCH with transactions, optimistic locking via `MatchModel.version` returning `409 Conflict` on concurrent updates, `Writer` monad audit trail exposure, `/tournaments/{id}/standings`, and `/tournaments/{id}/bracket`).
 - [x] Optional (Should-have): add `/tournaments/{id}/simulation` endpoints returning team win/advancement probabilities, per-match probability history (for the chart), cache invalidation, and seeded reproducibility.
 - [x] Advanced backend polish: form-weighted & read-only What-If Monte Carlo simulation (`/simulation/what-if`), persistent `audit_logs` table + migration `20261128_0002` (`/audit-log`), CSV export (`/export`), and OpenAPI/GitHub showcase polish.
-- [ ] Review and merge team Pull Requests into `main`, and manage release stages via Git tags & GitHub Releases (`v0.1.0-alpha` and `v0.2.0-beta` published; next: `v0.9.0-rc1`, `v1.0.0`).
+- [x] Review and merge team Pull Requests into `main`, and manage release stages via Git tags & GitHub Releases (`v0.1.0-alpha`, `v0.2.0-beta`, and `v1.0.0` published).
 
 ---
 
@@ -72,15 +72,15 @@ To avoid merge conflicts and keep everyone's work clearly visible in Git history
 
 **Checklist:**
 - [x] Agree with Famil on the frontend approach: separate **React** application in `app/frontend/` calling FastAPI `/api/v1` (with `CORSMiddleware` configured).
-- [ ] Build Authentication screens: Login and Registration forms with error handling.
-- [ ] Build Tournament pages: Public tournament list, Tournament creation form (Organizer), Tournament detail page.
-- [ ] Build Team Registration UI (Team Captain registering/managing a team in an open tournament).
-- [ ] Build Schedule / Bracket visualization view (displaying rounds, matchups, byes, and winners returned by the backend).
-- [ ] Build Standings table view (played, wins, draws, losses, GF, GA, GD, points).
-- [ ] Build Match Result Entry & Correction UI (Organizer only, displaying validation/permission/conflict errors and the match result correction audit trail returned by the API).
-- [ ] Build Public Spectator view (accessible without signing in).
-- [ ] Create `scripts/seed_demo_data.py` to populate sample users, tournaments, teams, and matches for fast testing and the final demo.
-- [ ] Optional (Should-have): add Monte Carlo probability table and chart on the tournament page showing how each team's win probability changed after every match (labeled as estimates with simulation count and assumptions).
+- [x] Build Authentication screens: Login and Registration forms with error handling.
+- [x] Build Tournament pages: Public tournament list, Tournament creation form (Organizer), Tournament detail page.
+- [x] Build Team Registration UI (Team Captain registering/managing a team in an open tournament).
+- [x] Build Schedule / Bracket visualization view (displaying rounds, matchups, byes, and winners returned by the backend).
+- [x] Build Standings table view (played, wins, draws, losses, GF, GA, GD, points).
+- [x] Build Match Result Entry & Correction UI (Organizer only, displaying validation/permission/conflict errors and the match result correction audit trail returned by the API).
+- [x] Build Public Spectator view (accessible without signing in).
+- [x] Create `scripts/seed_demo_data.py` to populate sample users, tournaments, teams, and matches for fast testing and the final demo.
+- [x] Optional (Should-have): add Monte Carlo probability table and chart on the tournament page showing how each team's win probability changed after every match (labeled as estimates with simulation count and assumptions).
 
 ---
 
