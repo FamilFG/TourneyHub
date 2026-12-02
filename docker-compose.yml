@@ -16,6 +16,17 @@ services:
       retries: 10
       start_period: 5s
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 3s
+
   api:
     build:
       context: .
@@ -28,10 +39,13 @@ services:
     environment:
       RELEASE_CHANNEL: stable
       DATABASE_URL: postgresql+psycopg://tourneyhub:tourneyhub@db:5432/tourneyhub
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   api-v2:
@@ -47,11 +61,14 @@ services:
       ENVIRONMENT: canary
       RELEASE_CHANNEL: canary
       DATABASE_URL: postgresql+psycopg://tourneyhub:tourneyhub@db:5432/tourneyhub
+      REDIS_URL: redis://redis:6379/0
     command: ["sh", "-c", "python scripts/wait_for_db.py && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     expose:
       - "8000"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       api:
         condition: service_started
@@ -67,9 +84,12 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+psycopg://tourneyhub:tourneyhub@db:5432/tourneyhub
+      REDIS_URL: redis://redis:6379/0
     command: ["python", "scripts/run_simulation_worker.py"]
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   nginx:
