@@ -24,7 +24,7 @@ import { useFeatures } from "../context/FeaturesContext.jsx";
 const LIFECYCLE_STEPS = [
   { key: "draft", label: "01. Draft" },
   { key: "registration", label: "02. Registration" },
-  { key: "in_progress", label: "03. In Progress" },
+  { key: "in_progress", label: "03. Seeded / Live" },
   { key: "finished", label: "04. Finished" },
 ];
 
@@ -388,7 +388,13 @@ export default function TournamentDetailPage() {
                   Cancel Tournament
                 </button>
               )}
-              {!canCancel && <span className="muted small">Tournament is locked ({status}).</span>}
+              {!canCancel && (
+                <span className="muted small">
+                  {status === "finished"
+                    ? "Tournament finished — match scores can still be corrected below."
+                    : "Tournament is cancelled (locked)."}
+                </span>
+              )}
             </div>
           </div>
 
@@ -418,6 +424,7 @@ export default function TournamentDetailPage() {
               <label>
                 Tournament Name (min 3 characters)
                 <input
+                  name="tournament_name"
                   value={editName}
                   minLength={3}
                   maxLength={200}
@@ -428,6 +435,7 @@ export default function TournamentDetailPage() {
               <label>
                 Description (optional)
                 <textarea
+                  name="tournament_description"
                   rows={2}
                   value={editDescription}
                   maxLength={2000}

@@ -34,6 +34,10 @@ def _get_or_create_user(
     repo = UserRepository(db)
     existing = repo.get_by_email(email)
     if existing is not None:
+        if existing.role != role:
+            existing.role = role
+            db.commit()
+            db.refresh(existing)
         return existing, False
     created = repo.create(
         email=email,

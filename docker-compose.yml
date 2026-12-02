@@ -85,12 +85,14 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://tourneyhub:tourneyhub@db:5432/tourneyhub
       REDIS_URL: redis://redis:6379/0
-    command: ["python", "scripts/run_simulation_worker.py"]
+    command: ["sh", "-c", "python scripts/wait_for_db.py && python scripts/run_simulation_worker.py"]
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+      api:
+        condition: service_started
 
   frontend:
     build:

@@ -1,4 +1,3 @@
-```markdown
 # TourneyHub Defect Report & Defect Density
 
 ## Confirmed Defects Log
@@ -10,9 +9,18 @@
 | DEF-03 | Monte Carlo `SimulationService` did not propagate winners across knockout rounds for Single Elimination | Medium | Simulation loop sampled match outcomes independently without advancing simulated winners into downstream elimination slots | Fixed in PR `#16` (`f2a062c`) | `tests/unit/domain/test_properties.py::test_simulation_single_elimination_and_convergence` |
 | DEF-04 | Result correction (`PATCH /matches/{id}/result`) and optimistic locking (`409 Conflict`) required atomic downstream reset and `tournament.status` rollback (`finished` -> `in_progress`) | High | Correcting an earlier knockout match needed transactional downstream slot/score cleanup, status revert, and audit log emission | Fixed in PR `#17` (`4d2504d`) | `tests/regression/test_bracket_edge_cases.py::test_draw_rules_optimistic_locking_and_post_finish_correction_reset` |
 | DEF-05 | Grafana volume mount in `docker-compose.yml` shadowed `/etc/grafana/provisioning/dashboards` with a non-existent host path, and `api`/`api-v2` raced on `alembic upgrade head` | Medium | Compose mounted `./infra/grafana/dashboards` over provisioned dashboards and started two containers running migrations concurrently | Fixed in PR `#23` (`76b7921`) | Verified via `docker compose config -q` and Docker Compose stack smoke test |
+| DEF-06 | Double Elimination generated only 1 hardcoded LB match and lacked winner/loser progression, cascade reset, and LB simulation | Critical | `DoubleEliminationStrategy` did not generate full multi-round LB topology, `wire_routing()` did not exist for DB reloads, and `_simulate_knockout()` handled DE linearly | Fixed in PR `#28` (`3fb6c8f`) | `tests/unit/domain/test_double_elimination.py`, `tests/integration/test_results_api.py::test_double_elimination_end_to_end_api_flow_and_cascade` |
+| DEF-07 | Manual `PATCH /tournaments/{id}` could bypass bracket generation (`draft -> seeded -> in_progress -> finished` with 0 matches), and `PATCH /teams/{id}` allowed duplicate/post-finish team renames | Critical | `update_tournament` reused full transition map instead of manual-only guard; `update_team` omitted normalized duplicate and locked-tournament checks | Fixed in PR `#29` (`fecb433` / `.gitguardian.yaml`) | `tests/regression/test_security_and_business_bugs.py::test_manual_tournament_status_bypass_and_locked_edit_rejected`, `test_team_rename_duplicates_locked_tournament_withdrawal_and_capacity` |
+| DEF-08 | Passwords > 72 UTF-8 bytes triggered `bcrypt` `ValueError` (`500`), whitespace names bypassed `min_length`, CSV export allowed spreadsheet formula triggers, and password changes did not revoke prior JWTs | High | Input schemas allowed up to 128 chars without UTF-8 byte validation or pre-check `.strip()`, CSV writer did not neutralize `=+-@\t\r`, and `UserModel` lacked `token_version` | Fixed in PR `#29` (`fecb433`) | `tests/regression/test_security_and_business_bugs.py::test_whitespace_names_and_bcrypt_72_byte_passwords_return_422`, `test_jwt_revoked_on_password_change_and_public_routes_tolerate_stale_token`, `test_anonymous_what_if_cap_and_csv_formula_sanitization_and_readonly_standings` |
+| DEF-09 | `GET /tournaments/{id}/standings` persisted partial rows during `registration` (freezing standings before all teams joined), and expired tokens broke public spectator routes | High | `GetStandingsUseCase` committed standings during `registration` on `GET`, and `get_optional_current_user` raised `401` instead of falling back to anonymous | Fixed in PR `#29` (`fecb433`) | `tests/regression/test_security_and_business_bugs.py::test_anonymous_what_if_cap_and_csv_formula_sanitization_and_readonly_standings`, `test_jwt_revoked_on_password_change_and_public_routes_tolerate_stale_token` |
+| DEF-10 | In-memory `SimulationCache` split-brained between `api` and `api-v2`, `worker` was a no-op loop, and Nginx `location ^~ /api/` shadowed regex `what-if` rate limiting | High | Cache and probability history lived strictly in process RAM, `run_simulation_worker.py` only slept, and Nginx `^~` prefix took precedence over `~` regex rate limits | Fixed in PR `#30` (`1ba6dbb`) + Nginx/Compose follow-up | Verified via `app/infrastructure/cache/simulation_cache.py`, `scripts/run_simulation_worker.py`, and `docker compose config -q` |
 
 > **Note:** For odd team counts (`3`, `5`, `7`), Single Elimination generates a power-of-two bracket tree where Round 1 bye slots auto-advance seeded teams so total playable matches stay `n - 1`; this is expected domain behavior, not a defect.
 
 ## Defect Density Calculation
-- **Measured `pytest` Statements in `app/`:** `2804` statements (`2.804 KLOC`)
-- **Total Confirmed Defects:** `5`
+
+- **Measured `pytest` Statements in `app/`:** `2,804` statements (`2.804 KLOC`)
+- **Total Confirmed Defects (`DEF-01`–`DEF-10`):** `10`
+- **Resolved Defects:** `10` (`100%` resolved; `0` open Critical/High defects)
+- **Overall Defect Density:** `10 / 2.804 KLOC = 3.57 defects / KLOC`
+- **Post-Hardening Open Defect Density:** `0 / 2.804 KLOC = 0.00 defects / KLOC`

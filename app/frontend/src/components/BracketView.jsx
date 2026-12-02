@@ -92,6 +92,91 @@ function groupIntoPairs(matches) {
   return pairs;
 }
 
+function BracketLane({
+  rounds,
+  teamNames,
+  isOwner,
+  canEditTournament,
+  onSelectMatch,
+}) {
+  return (
+    <div className="bracket-scroll">
+      <div className="bracket-columns">
+        {rounds.map((round, roundIdx) => {
+          const nextRound = rounds[roundIdx + 1];
+          const feedsHalf =
+            nextRound &&
+            round.matches.length >= 2 &&
+            nextRound.matches.length * 2 === round.matches.length;
+
+          return (
+            <div key={round.id} className="bracket-round">
+              <div className="bracket-round-title">{round.name}</div>
+              <div className="bracket-matches-col">
+                {feedsHalf
+                  ? groupIntoPairs(round.matches).map((pair, pairIdx) => (
+                      <div
+                        key={`${round.id}-pair-${pairIdx}`}
+                        className={`bracket-pair ${pair.length === 2 ? "has-connector" : ""}`}
+                      >
+                        {pair.map((match) => (
+                          <MatchCard
+                            key={match.id}
+                            match={match}
+                            teamNames={teamNames}
+                            isOwner={isOwner}
+                            canEditTournament={canEditTournament}
+                            onSelectMatch={onSelectMatch}
+                          />
+                        ))}
+                      </div>
+                    ))
+                  : round.matches.map((match) => (
+                      <MatchCard
+                        key={match.id}
+                        match={match}
+                        teamNames={teamNames}
+                        isOwner={isOwner}
+                        canEditTournament={canEditTournament}
+                        onSelectMatch={onSelectMatch}
+                      />
+                    ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function partitionDoubleEliminationLanes(rounds) {
+  const winners = [];
+  const losers = [];
+  const grandFinal = [];
+  const other = [];
+
+  for (const round of rounds) {
+    const name = round.name ?? "";
+    if (name.startsWith("Winners Bracket")) {
+      winners.push(round);
+    } else if (name.startsWith("Losers Bracket")) {
+      losers.push(round);
+    } else if (name === "Grand Final") {
+      grandFinal.push(round);
+    } else {
+      other.push(round);
+    }
+  }
+
+  return [
+    { key: "winners", title: "Winners Bracket", tone: "winners", rounds: winners },
+    { key: "losers", title: "Losers Bracket", tone: "losers", rounds: losers },
+    { key: "grand-final", title: "Grand Final", tone: "grand-final", rounds: grandFinal },
+    { key: "other", title: "Other Rounds", tone: "winners", rounds: other },
+  ].filter((lane) => lane.rounds.length > 0);
+}
+
 export default function BracketView({
   bracket,
   teams,
@@ -114,9 +199,9 @@ export default function BracketView({
   const teamNames = Object.fromEntries(teams.map((t) => [t.id, t.name]));
   const canEditTournament =
     tournamentStatus !== "cancelled" && tournamentStatus !== "draft";
-  const isTree =
-    bracket.format === "single_elimination" ||
-    bracket.format === "double_elimination";
+  const isDoubleElim = bracket.format === "double_elimination";
+  const isTree = bracket.format === "single_elimination" || isDoubleElim;
+  const deLanes = isDoubleElim ? partitionDoubleEliminationLanes(bracket.rounds) : [];
 
   return (
     <div className="card">
@@ -132,54 +217,35 @@ export default function BracketView({
         </div>
       </div>
 
-      {isTree ? (
-        <div className="bracket-scroll">
-          <div className="bracket-columns">
-            {bracket.rounds.map((round, roundIdx) => {
-              const nextRound = bracket.rounds[roundIdx + 1];
-              const feedsHalf =
-                nextRound &&
-                round.matches.length >= 2 &&
-                nextRound.matches.length * 2 === round.matches.length;
-
-              return (
-                <div key={round.id} className="bracket-round">
-                  <div className="bracket-round-title">{round.name}</div>
-                  <div className="bracket-matches-col">
-                    {feedsHalf
-                      ? groupIntoPairs(round.matches).map((pair, pairIdx) => (
-                          <div
-                            key={`${round.id}-pair-${pairIdx}`}
-                            className={`bracket-pair ${pair.length === 2 ? "has-connector" : ""}`}
-                          >
-                            {pair.map((match) => (
-                              <MatchCard
-                                key={match.id}
-                                match={match}
-                                teamNames={teamNames}
-                                isOwner={isOwner}
-                                canEditTournament={canEditTournament}
-                                onSelectMatch={onSelectMatch}
-                              />
-                            ))}
-                          </div>
-                        ))
-                      : round.matches.map((match) => (
-                          <MatchCard
-                            key={match.id}
-                            match={match}
-                            teamNames={teamNames}
-                            isOwner={isOwner}
-                            canEditTournament={canEditTournament}
-                            onSelectMatch={onSelectMatch}
-                          />
-                        ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {isDoubleElim ? (
+        <div className="bracket-lanes">
+          {deLanes.map((lane) => (
+            <section key={lane.key} className="bracket-lane">
+              <div className="bracket-lane-header">
+                <span className={`bracket-lane-dot ${lane.tone}`} />
+                <span className="bracket-lane-title">{lane.title}</span>
+                <span className="muted small mono">
+                  {lane.rounds.length} round{lane.rounds.length > 1 ? "s" : ""}
+                </span>
+              </div>
+              <BracketLane
+                rounds={lane.rounds}
+                teamNames={teamNames}
+                isOwner={isOwner}
+                canEditTournament={canEditTournament}
+                onSelectMatch={onSelectMatch}
+              />
+            </section>
+          ))}
         </div>
+      ) : isTree ? (
+        <BracketLane
+          rounds={bracket.rounds}
+          teamNames={teamNames}
+          isOwner={isOwner}
+          canEditTournament={canEditTournament}
+          onSelectMatch={onSelectMatch}
+        />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {bracket.rounds.map((round) => (

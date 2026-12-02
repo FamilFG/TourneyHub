@@ -175,9 +175,16 @@ class ReportMatchResultUseCase:
             rounds,
             tournament_format=tournament_format,
         )
+        source_entity = entity_by_id[match_id]
+        loser_id = (
+            source_entity.away_team_id
+            if winner_id == source_entity.home_team_id
+            else source_entity.home_team_id
+        )
+
         tournament_service = TournamentService()
         tournament_service.register_observer(BracketProgressionObserver(domain_rounds))
-        tournament_service.notify_match_completed(entity_by_id[match_id])
+        tournament_service.notify_match_completed(source_entity)
 
         for entity_id, entity in entity_by_id.items():
             model_row = model_by_id[entity_id]
@@ -188,10 +195,28 @@ class ReportMatchResultUseCase:
                 or model_row.winner_id != entity.winner_id
             )
             if changed:
+                if (
+                    entity.is_bye
+                    and entity.winner_id is not None
+                    and model_row.winner_id != entity.winner_id
+                ):
+                    audit_logs.append(
+                        f"Auto-advanced team {entity.winner_id} via bye in downstream match {model_row.id}"
+                    )
+                elif (
+                    entity.bracket_side == "losers"
+                    and loser_id is not None
+                    and loser_id in (entity.home_team_id, entity.away_team_id)
+                    and winner_id not in (entity.home_team_id, entity.away_team_id)
+                ):
+                    audit_logs.append(
+                        f"Dropped loser {loser_id} to Losers Bracket match {model_row.id}"
+                    )
+                else:
+                    audit_logs.append(
+                        f"Advanced winner {winner_id} to downstream match {model_row.id}"
+                    )
                 model_row.home_team_id = entity.home_team_id
                 model_row.away_team_id = entity.away_team_id
                 model_row.status = entity.status.value
                 model_row.winner_id = entity.winner_id
-                audit_logs.append(
-                    f"Advanced winner {winner_id} to downstream match {model_row.id}"
-                )

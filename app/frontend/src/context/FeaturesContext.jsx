@@ -9,7 +9,7 @@ const DEFAULT_FEATURES = {
 };
 
 const FeaturesContext = createContext({
-  version: "0.4.0",
+  version: "1.0.0",
   release_channel: "stable",
   environment: "local",
   features: DEFAULT_FEATURES,
@@ -19,7 +19,7 @@ const FeaturesContext = createContext({
 
 export function FeaturesProvider({ children }) {
   const [state, setState] = useState({
-    version: "0.4.0",
+    version: "1.0.0",
     release_channel: "stable",
     environment: "local",
     features: DEFAULT_FEATURES,
@@ -30,7 +30,7 @@ export function FeaturesProvider({ children }) {
     try {
       const data = await api.getFeatures();
       setState({
-        version: data.version ?? "0.4.0",
+        version: data.version ?? "1.0.0",
         release_channel: data.release_channel ?? "stable",
         environment: data.environment ?? "local",
         features: { ...DEFAULT_FEATURES, ...(data.features ?? {}) },

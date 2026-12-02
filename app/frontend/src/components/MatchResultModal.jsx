@@ -210,6 +210,7 @@ export default function MatchResultModal({
               <span>{homeName} (Home)</span>
               <input
                 type="number"
+                name="home_score"
                 min={0}
                 value={homeScore}
                 onChange={(e) => setHomeScore(e.target.value)}
@@ -221,6 +222,7 @@ export default function MatchResultModal({
               <span>{awayName} (Away)</span>
               <input
                 type="number"
+                name="away_score"
                 min={0}
                 value={awayScore}
                 onChange={(e) => setAwayScore(e.target.value)}
@@ -233,6 +235,7 @@ export default function MatchResultModal({
             <label>
               Walkover Winner
               <select
+                name="winner_id"
                 value={winnerId}
                 onChange={(e) => {
                   const nextId = e.target.value;
@@ -256,6 +259,7 @@ export default function MatchResultModal({
             <label>
               Correction Reason (required)
               <input
+                name="reason"
                 placeholder="e.g. Official referee score review"
                 minLength={3}
                 maxLength={500}

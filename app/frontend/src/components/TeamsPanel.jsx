@@ -74,6 +74,8 @@ export default function TeamsPanel({
                     }}
                   >
                     <input
+                      name="edit_team_name"
+                      aria-label="Edit team name"
                       value={editName}
                       minLength={2}
                       maxLength={100}
@@ -133,6 +135,8 @@ export default function TeamsPanel({
               }}
             >
               <input
+                name="team_name"
+                aria-label="New team name"
                 placeholder="Enter new team name (min 2 chars)"
                 value={teamName}
                 minLength={2}

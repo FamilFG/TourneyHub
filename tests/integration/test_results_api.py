@@ -134,11 +134,18 @@ def test_double_elimination_end_to_end_api_flow_and_cascade(client: TestClient) 
     assert len(bracket["rounds"]) == 5
     wb_r1_m1, wb_r1_m2 = bracket["rounds"][0]["matches"]
 
-    assert client.post(
+    r_wb1 = client.post(
         f"/api/v1/matches/{wb_r1_m1['id']}/result",
         json={"home_score": 2, "away_score": 0, "version": wb_r1_m1["version"]},
         headers=org_headers,
-    ).status_code == 200
+    )
+    assert r_wb1.status_code == 200
+    wb1_logs = r_wb1.json()["audit_log"]
+    wb_final_id = bracket["rounds"][1]["matches"][0]["id"]
+    lb_r1_id = bracket["rounds"][2]["matches"][0]["id"]
+    assert f"Advanced winner {wb_r1_m1['home_team_id']} to downstream match {wb_final_id}" in wb1_logs
+    assert f"Dropped loser {wb_r1_m1['away_team_id']} to Losers Bracket match {lb_r1_id}" in wb1_logs
+
     assert client.post(
         f"/api/v1/matches/{wb_r1_m2['id']}/result",
         json={"home_score": 3, "away_score": 1, "version": wb_r1_m2["version"]},

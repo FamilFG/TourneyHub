@@ -180,11 +180,15 @@ export default function TournamentsListPage() {
 
         <div className="filters-inputs">
           <input
+            name="search"
+            aria-label="Search tournaments"
             placeholder="Search tournaments..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <select
+            name="format"
+            aria-label="Filter by tournament format"
             value={formatFilter}
             onChange={(e) => setFormatFilter(e.target.value)}
           >
