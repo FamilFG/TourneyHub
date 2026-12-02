@@ -13,7 +13,8 @@ htmlcov/
 .env
 .env.*
 infra/env/
-app/frontend/
+app/frontend/node_modules/
+app/frontend/dist/
 docs/
 tests/
 *_TASKS.md

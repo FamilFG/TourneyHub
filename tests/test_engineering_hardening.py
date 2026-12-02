@@ -1,15 +1,16 @@
 """Tests for readiness probes, correlation headers, release channel, and feature toggles."""
 
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
-from app.core.config import get_settings
+from app.core.config import get_settings, normalize_database_url
 from app.core.version import APP_VERSION
 from app.infrastructure.database.session import get_db
-from app.main import app
+from app.main import app, create_app
 from tests.conftest import create_seeded_tournament, register_and_login
 
 
@@ -189,3 +190,53 @@ def test_feature_toggles_gate_double_elimination_export_and_simulations(
     )
     assert blocked_what_if.status_code == 503
     assert "what_if_simulation" in blocked_what_if.json()["detail"]
+
+
+def test_normalize_database_url_converts_platform_postgres_schemes() -> None:
+    """Verify Render-style postgres:// and postgresql:// URLs normalize to psycopg3."""
+    assert (
+        normalize_database_url("postgres://user:pass@host:5432/db")
+        == "postgresql+psycopg://user:pass@host:5432/db"
+    )
+    assert (
+        normalize_database_url("postgresql://user:pass@host:5432/db")
+        == "postgresql+psycopg://user:pass@host:5432/db"
+    )
+    assert (
+        normalize_database_url("postgresql+psycopg://user:pass@host:5432/db")
+        == "postgresql+psycopg://user:pass@host:5432/db"
+    )
+    assert normalize_database_url("sqlite:///./tourneyhub.db") == "sqlite:///./tourneyhub.db"
+
+
+def test_single_container_spa_serving_handles_assets_and_api_404(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When SERVE_FRONTEND=true, unknown UI routes fall back to index.html and /api/* 404s."""
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    (tmp_path / "index.html").write_text("<html><body><div id='root'>SPA</div></body></html>", encoding="utf-8")
+    (assets_dir / "app.js").write_text("console.log('ok');", encoding="utf-8")
+
+    monkeypatch.setenv("SERVE_FRONTEND", "true")
+    monkeypatch.setenv("FRONTEND_DIST_DIR", str(tmp_path))
+    get_settings.cache_clear()
+
+    spa_app = create_app()
+    with TestClient(spa_app) as spa_client:
+        root_res = spa_client.get("/")
+        assert root_res.status_code == 200
+        assert "<div id='root'>SPA</div>" in root_res.text
+
+        deep_link = spa_client.get("/tournaments/6")
+        assert deep_link.status_code == 200
+        assert "<div id='root'>SPA</div>" in deep_link.text
+
+        asset_res = spa_client.get("/assets/app.js")
+        assert asset_res.status_code == 200
+        assert "console.log('ok');" in asset_res.text
+
+        api_missing = spa_client.get("/api/v1/does-not-exist")
+        assert api_missing.status_code == 404
+        assert api_missing.json() == {"detail": "Not Found"}

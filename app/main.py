@@ -1,12 +1,15 @@
 """FastAPI application entry point for TourneyHub."""
 
+import os
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -49,8 +52,6 @@ APP_DESCRIPTION = (
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
     settings = get_settings()
-    settings.validate_production_security()
-    settings.validate_production_security()
     settings.validate_production_security()
     configure_logging(settings.debug)
 
@@ -157,7 +158,38 @@ def create_app() -> FastAPI:
         )
 
     application.include_router(api_router, prefix="/api/v1")
+    _mount_frontend_spa(application)
     return application
+
+
+def _mount_frontend_spa(application: FastAPI) -> None:
+    """Optionally serve built React SPA assets and index.html for single-container deploys."""
+    if os.getenv("SERVE_FRONTEND", "false").strip().lower() != "true":
+        return
+
+    raw_dist = os.getenv("FRONTEND_DIST_DIR")
+    dist_dir = (
+        Path(raw_dist)
+        if raw_dist
+        else Path(__file__).resolve().parent / "frontend" / "dist"
+    ).resolve()
+    index_file = dist_dir / "index.html"
+    if not index_file.is_file():
+        return
+
+    assets_dir = dist_dir / "assets"
+    if assets_dir.is_dir():
+        application.mount("/assets", StaticFiles(directory=assets_dir), name="spa-assets")
+
+    @application.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str) -> Response:
+        if full_path == "api" or full_path.startswith("api/"):
+            return JSONResponse(status_code=404, content={"detail": "Not Found"})
+        if full_path:
+            candidate = (dist_dir / full_path).resolve()
+            if candidate.is_relative_to(dist_dir) and candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(index_file)
 
 
 app = create_app()

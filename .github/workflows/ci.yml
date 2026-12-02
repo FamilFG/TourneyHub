@@ -72,5 +72,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build application Docker image
-        run: docker build -f infra/docker/Dockerfile -t tourneyhub:ci .
+      - name: Build application Docker images
+        run: |
+          docker build -f infra/docker/Dockerfile -t tourneyhub:ci .
+          docker build -t tourneyhub:all-in-one .
