@@ -1,7 +1,7 @@
-```markdown
 # TourneyHub Test Coverage Report
 
 ## Execution Command
+
 ```powershell
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-fail-under=85 --cov-report=term-missing
 ```
@@ -9,26 +9,24 @@
 ## Latest Test & Coverage Summary
 - **Tests Collected & Passed:** 143 passed across unit, property-based, integration, regression, architecture, and NFR suites.
 - **Lint Status** *(ruff check app tests migrations scripts)*: Passed with 0 errors.
-- **Total Statements in** *app/*: *2804* (*216* missed)
-- **Overall Coverage:** *92.30%* (exceeds the *85%* required gate)
+- **Total Statements in `app/`:** `2804` (`216` missed)
+- **Overall Coverage:** `92.30%` (exceeds the `85%` required gate)
 
 ## Key Uncovered Branches Analysis
-- *app/infrastructure/cache/simulation_cache.py* (50%): Redis client paths (REDIS_URL connection, pipeline writes, invalidation, and scan/delete) are exercised in the Docker Compose stack with redis:7-alpine, while SQLite pytest runs exercise the in-memory fallback path.
+- **`app/infrastructure/cache/simulation_cache.py` (50%):** Redis client paths (`REDIS_URL` connection, pipeline writes, invalidation, and scan/delete) are exercised in the Docker Compose stack with `redis:7-alpine`, while isolated SQLite `pytest` runs exercise the in-memory fallback path.
+- **`app/infrastructure/database/session.py` (56%):** Automated `pytest` suites override `get_db` with an isolated in-memory SQLite session, so PostgreSQL engine/session helpers run primarily during live Uvicorn and Docker Compose execution.
+- **`app/application/use_cases/correct_match_result.py` (80%):** Uncovered lines correspond mainly to defensive guard branches (missing tournament/match lookups, invalid score/status edge cases, and non-applicable walkover/draw paths).
+- **`app/domain/strategies/head_to_head.py` (79%):** Remaining uncovered branches cover multi-way tie sub-comparisons where goal difference already breaks the tie earlier in the pipeline.
+- **`app/application/use_cases/run_simulation.py` (91%):** Uncovered lines guard invalid hypothetical payloads (duplicate/bye/unassigned `match_id` edge cases and worker `Left` error paths).
 
-- *app/infrastructure/database/session.py* (56%): Automated pytest suites override get_db with an isolated in-memory SQLite session, so PostgreSQL engine/session helpers run primarily during live Uvicorn and Docker Compose execution.
+## Full Run Output
 
-- *app/application/use_cases/correct_match_result.py* (80%): Uncovered lines correspond mainly to defensive guard branches (missing tournament/match lookups, invalid score/status edge cases, and non-applicable walkover/draw paths).
-
-- *app/domain/strategies/head_to_head.py* (79%): Remaining uncovered branches cover multi-way tie sub-comparisons where goal difference already breaks the tie earlier in the pipeline.
-
-- *app/application/use_cases/run_simulation.py* (91%): Uncovered lines guard invalid hypothetical payloads (duplicate/bye/unassigned match_id edge cases and worker Left error paths).
-
-
+```text
 ==================================================================== test session starts =====================================================================
 platform win32 -- Python 3.14.7, pytest-8.4.2, pluggy-1.7.0
-rootdir: C:\Users\tural\Desktop\UFAZ\PY_files\Software Engineering\Project\Software-Engineering-Project
+rootdir: <repo-root>
 plugins: anyio-4.16.0, cov-6.3.0
-collected 143 items                                                                                                                                           
+collected 143 items
 
 tests\integration\test_auth_api.py ..                                                                                                                   [  1%]
 tests\integration\test_results_api.py ...                                                                                                               [  3%]
@@ -55,7 +53,6 @@ tests\unit\test_architecture.py ....                                            
 tests\unit\test_performance_nfr.py ...                                                                                                                  [100%]
 
 ======================================================================= tests coverage =======================================================================
-______________________________________________________ coverage: platform win32, python 3.14.7-final-0 _______________________________________________________
 
 Name                                                       Stmts   Miss  Cover   Missing
 ----------------------------------------------------------------------------------------
@@ -157,3 +154,4 @@ app\schemas\user.py                                           15      0   100%
 TOTAL                                                       2804    216    92%
 Required test coverage of 85% reached. Total coverage: 92.30%
 ==================================================================== 143 passed in 47.63s ====================================================================
+```

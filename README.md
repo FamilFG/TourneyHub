@@ -10,8 +10,8 @@
 
 <p align="center">
   <img src="https://github.com/FamilFG/Software-Engineering-Project/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
-  <img src="https://img.shields.io/badge/Coverage-94%25-brightgreen" alt="Coverage 94%" />
-  <img src="https://img.shields.io/badge/Release-v0.2.0--beta-blue" alt="Release v0.2.0-beta" />
+  <img src="https://img.shields.io/badge/Coverage-93%25-brightgreen" alt="Coverage 93%" />
+  <img src="https://img.shields.io/badge/Release-v1.0.0-blue" alt="Release v1.0.0" />
 </p>
 
 <p align="center">
@@ -128,7 +128,7 @@ flowchart TB
     PROM --> GRAF
 ```
 
-> **Dependency Rule:** `app/domain/` contains **pure Python only** — it never imports FastAPI, SQLAlchemy, or HTTP objects. This keeps bracket algorithms, standings math, and Monte Carlo simulations fast, deterministic, and independently unit-testable. Note: `Nginx`, `Simulation Worker`, and `Prometheus/Grafana` are implemented in `docker-compose.yml` & `infra/`, while the `React SPA` (`app/frontend/`) is currently in development.
+> **Dependency Rule:** `app/domain/` contains **pure Python only** — it never imports FastAPI, SQLAlchemy, or HTTP objects. This keeps bracket algorithms, standings math, and Monte Carlo simulations fast, deterministic, and independently unit-testable. The complete 9-service runtime (`db`, `redis`, `api`, `api-v2`, `worker`, `frontend`, `nginx`, `prometheus`, `grafana`) is orchestrated via `docker-compose.yml`, serving the React SPA and canary API through Nginx at `http://localhost:8080`.
 
 ---
 
@@ -137,7 +137,7 @@ flowchart TB
 ```text
 Software-Engineering-Project/
 ├── app/
-│   ├── main.py                       # FastAPI entrypoint (v0.4.0), headers, /health, /ready & /metrics
+│   ├── main.py                       # FastAPI entrypoint (v1.0.0), headers, /health, /ready & /metrics
 │   ├── core/                         # Config, feature toggles, version, logging, metrics, JWT & RBAC
 │   ├── schemas/                      # Pydantic v2 request/response contracts
 │   ├── api/
@@ -149,10 +149,10 @@ Software-Engineering-Project/
 │   ├── infrastructure/
 │   │   ├── database/                 # SQLAlchemy 2.0 Base, session & 8 ORM tables (incl. audit_logs)
 │   │   ├── repositories/             # User, Tournament, Team, Match, Standing & AuditLog repositories
-│   │   ├── cache/                    # Simulation cache with probability history
+│   │   ├── cache/                    # Redis-backed SimulationCache with in-memory fallback & probability history
 │   │   └── workers/                  # Monte Carlo simulation worker
-│   └── frontend/                     # React Web UI (Kamran)
-├── migrations/                       # Alembic schema migrations (0001 initial schema, 0002 audit_logs)
+│   └── frontend/                     # React 18 / Vite 5 Web UI + multi-stage Dockerfile (Kamran)
+├── migrations/                       # Alembic schema migrations (0001 initial, 0002 audit_logs, 0003 token_version)
 ├── tests/
 │   ├── test_core_api.py              # Core Auth, RBAC, CORS, Tournament & Team API tests
 │   ├── test_matches_api.py           # Bracket generation & match query API tests
@@ -164,7 +164,7 @@ Software-Engineering-Project/
 │   ├── unit/test_performance_nfr.py  # NFR performance benchmarks (10k Monte Carlo & 16-team RR)
 │   ├── unit/domain/                  # Pure domain unit & property-based tests (Yusif)
 │   ├── integration/                  # API + DB integration tests (Tural)
-│   └── regression/                   # Bracket & edge-case regression tests (Tural)
+│   └── regression/                   # Bracket & security/business-logic regression tests (Tural / Famil)
 ├── docs/
 │   ├── BLUEPRINT.md                  # Full architecture & technical blueprint
 │   ├── adr/                          # Architecture Decision Records (ADR-001 to ADR-010)
@@ -177,8 +177,8 @@ Software-Engineering-Project/
 ├── scripts/                          # wait_for_db.py, run_simulation_worker.py & demo seed helper
 ├── .github/
 │   ├── PULL_REQUEST_TEMPLATE.md      # Standard PR checklist
-│   └── workflows/ci.yml              # GitHub Actions CI (ruff, pytest >=85% gate, compose, docker build)
-├── docker-compose.yml                # 7-service stack (db, api, api-v2, worker, nginx, prometheus, grafana)
+│   └── workflows/ci.yml              # GitHub Actions CI (ruff, pytest >=85% gate, frontend-build, compose, docker)
+├── docker-compose.yml                # 9-service stack (db, redis, api, api-v2, worker, frontend, nginx, prometheus, grafana)
 ├── alembic.ini                       # Alembic migration configuration
 ├── CHANGELOG.md                      # Version release history
 ├── PROJECT_SPEC.md                   # Locked contracts & constants
@@ -199,16 +199,33 @@ All application endpoints live under `/api/v1`. Interactive documentation is ava
 | **Feature Toggles** | `GET /api/v1/features` | Public | Implemented |
 | **Auth** | `POST /api/v1/auth/register`, `POST /login`, `GET /me` | Public / Auth | Implemented |
 | **Users** | `GET /api/v1/users/me`, `PATCH /users/me`, `GET /admin/users` | Auth / Admin | Implemented |
-| **Tournaments** | `POST /api/v1/tournaments`, `GET`, `GET /{id}`, `PATCH /{id}`, `POST /{id}/cancel` | Organizer / Public | Implemented |
+| **Tournaments** | `POST /api/v1/tournaments`, `GET`, `GET /{id}`, `PATCH /{id}`, `POST /{id}/cancel`, `DELETE /{id}` | Organizer / Public | Implemented |
 | **Audit & Export** | `GET /api/v1/tournaments/{id}/audit-log`, `GET /tournaments/{id}/export?resource=standings\|matches` | Public / Visible | Implemented |
-| **Teams** | `POST /api/v1/tournaments/{id}/teams`, `GET`, `GET /teams/{id}`, `PATCH /teams/{id}` | Captain / Public | Implemented |
-| **Brackets & Matches** | `POST /api/v1/tournaments/{id}/generate`, `GET /tournaments/{id}/matches`, `GET /matches/{id}` | Organizer / Public | Implemented |
+| **Teams** | `POST /api/v1/tournaments/{id}/teams`, `GET`, `GET /teams/{id}`, `PATCH /teams/{id}`, `DELETE /tournaments/{id}/teams/{team_id}` | Captain / Public | Implemented |
+| **Brackets & Matches** | `POST /api/v1/tournaments/{id}/generate`, `GET /tournaments/{id}/matches`, `GET /matches/{id}`, `POST /matches/{id}/start` | Organizer / Public | Implemented |
 | **Results & Standings** | `POST/PATCH /api/v1/matches/{id}/result`, `GET /tournaments/{id}/standings`, `GET /tournaments/{id}/bracket` | Organizer / Public | Implemented |
 | **Simulation & What-If** | `POST/GET /api/v1/tournaments/{id}/simulation`, `POST /tournaments/{id}/simulation/what-if` | Auth / Public | Implemented |
 
 ---
 
 ## 🚀 Quick Start
+
+### Option A — Full-Stack Docker Compose (Recommended)
+
+Run PostgreSQL 16, Redis 7, FastAPI (`api` + canary `api-v2`), active simulation `worker`, React SPA `frontend`, Nginx gateway, Prometheus, and Grafana in one command:
+
+```bash
+docker compose up --build -d
+docker compose exec -T api python scripts/seed_demo_data.py
+```
+
+- **Web App (Nginx + React SPA + API):** `http://localhost:8080`
+- **Direct API & Swagger UI:** `http://localhost:8000/docs`
+- **Prometheus & Grafana:** `http://localhost:9090` / `http://localhost:3001`
+
+---
+
+### Option B — Local Python Development
 
 ### Prerequisites
 - Python **3.12+**
@@ -251,8 +268,8 @@ python -m uvicorn app.main:app --reload
 ### 4. Run Tests & Linter
 
 ```bash
-python -m pytest -v
-python -m ruff check app tests migrations
+python -m pytest --cov=app --cov-fail-under=85 -q
+python -m ruff check app tests migrations scripts
 ```
 
 ---
@@ -268,7 +285,7 @@ python -m ruff check app tests migrations
 | **Architecture & ADRs** | Clean Architecture enforced via `tests/unit/test_architecture.py` and documented across 10 ADRs in `docs/adr/` |
 | **Version Control & CI** | Protected `main`, feature branches, PR reviews, release stages, runtime feature toggles, GitHub Actions CI (`ruff`, `--cov-fail-under=85`, `docker build`) |
 | **Refactoring** | Documented `BracketService` refactoring (`18c71aa` → `BracketStrategy` + `BracketFactory`) with code smells & maintainability metrics |
-| **Deployment & Ops** | Docker Compose (`api`, `api-v2`, `db`, `nginx`, `prometheus`, `grafana`, `worker`), `/ready` DB probe, `X-Request-ID`/`X-Release-Channel` headers, canary routing with rollback |
+| **Deployment & Ops** | Docker Compose (`db`, `redis`, `api`, `api-v2`, `worker`, `frontend`, `nginx`, `prometheus`, `grafana`), `/ready` DB probe, rate limiting, `X-Request-ID`/`X-Release-Channel` headers, canary routing with rollback |
 
 ---
 

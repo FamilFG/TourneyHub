@@ -377,7 +377,7 @@ export default function SimulationPanel({
                     <div
                       className="prob-bar-fill"
                       style={{
-                        width: `${Math.max(item.win_probability, 1.5)}%`,
+                        width: `${item.win_probability > 0 ? Math.max(item.win_probability, 1.5) : 0}%`,
                         background: PALETTE[idx % PALETTE.length],
                       }}
                     />
@@ -405,6 +405,7 @@ export default function SimulationPanel({
               <label className="small">
                 Iterations
                 <select
+                  name="iterations"
                   value={iterations}
                   onChange={(e) => setIterations(e.target.value)}
                 >
@@ -418,6 +419,7 @@ export default function SimulationPanel({
               <label className="small">
                 Strength Mode
                 <select
+                  name="strength_mode"
                   value={strengthMode}
                   onChange={(e) => setStrengthMode(e.target.value)}
                 >
@@ -437,6 +439,7 @@ export default function SimulationPanel({
                 RNG Seed (optional)
                 <input
                   type="number"
+                  name="seed"
                   placeholder="42"
                   value={seed}
                   onChange={(e) => setSeed(e.target.value)}
@@ -508,6 +511,8 @@ export default function SimulationPanel({
                           <div className="inline-form">
                             <input
                               type="number"
+                              name={`whatif-home-${m.id}`}
+                              aria-label={`Hypothetical home score for match ${m.id}`}
                               min={0}
                               placeholder="-"
                               value={entry.home_score}
@@ -519,6 +524,8 @@ export default function SimulationPanel({
                             <span className="muted mono">:</span>
                             <input
                               type="number"
+                              name={`whatif-away-${m.id}`}
+                              aria-label={`Hypothetical away score for match ${m.id}`}
                               min={0}
                               placeholder="-"
                               value={entry.away_score}

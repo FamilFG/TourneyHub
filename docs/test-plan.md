@@ -21,7 +21,7 @@ docker compose config -q
 ## 4. Definition of Done
 A feature, bug fix, or release candidate is considered done when:
 - All unit, property-based, integration, regression, architecture and NFR tests pass locally and in GitHub Actions CI (`pytest`).
-- Linting completes with zero errors (`ruff check app tests migrations`).
-- Docker Compose configuration validates cleanly (`docker compose config -q`) and stack smoke checks succeed(docker compose up --build -d).
+- Linting completes with zero errors (`ruff check app tests migrations scripts`).
+- Docker Compose configuration validates cleanly (`docker compose config -q`) and stack smoke checks succeed (`docker compose up --build -d`).
 - Code is peer-reviewed and merged via Pull Request into protected `main`.
 - QA coverage and defect reports (`docs/reports/`) are updated to reflect the latest verified state.
