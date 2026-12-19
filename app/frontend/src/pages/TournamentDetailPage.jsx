@@ -531,6 +531,7 @@ export default function TournamentDetailPage() {
       {resolvedTab === "teams" && (
         <TeamsPanel
           tournamentId={id}
+          organizerId={tournament.organizer_id}
           teams={teams}
           status={status}
           user={user}
