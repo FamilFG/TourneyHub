@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import Alert from "../components/Alert.jsx";
@@ -53,6 +53,7 @@ function isByeMatch(match) {
 
 export default function TournamentDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { features } = useFeatures();
 
@@ -211,6 +212,7 @@ export default function TournamentDetailPage() {
   const isOwner = user && (user.role === "admin" || user.id === tournament.organizer_id);
   const status = tournament.status;
   const canCancel = status !== "finished" && status !== "cancelled";
+  const canDelete = isOwner && (status === "draft" || status === "cancelled");
   const teamNames = Object.fromEntries(teams.map((t) => [t.id, t.name]));
 
   return (
@@ -394,6 +396,26 @@ export default function TournamentDetailPage() {
                     ? "Tournament finished — match scores can still be corrected below."
                     : "Tournament is cancelled (locked)."}
                 </span>
+              )}
+              {canDelete && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-small"
+                  onClick={async () => {
+                    if (!window.confirm("Permanently delete this tournament? This cannot be undone.")) {
+                      return;
+                    }
+                    setActionError("");
+                    try {
+                      await api.deleteTournament(id);
+                      navigate("/");
+                    } catch (err) {
+                      setActionError(err.message);
+                    }
+                  }}
+                >
+                  Delete Tournament
+                </button>
               )}
             </div>
           </div>
