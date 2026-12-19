@@ -172,6 +172,8 @@ export const api = {
   // Brackets, matches & standings
   getBracket: (id) => request(`/tournaments/${id}/bracket`),
   listMatches: (id) => request(`/tournaments/${id}/matches`),
+  startMatch: (matchId) =>
+    request(`/matches/${matchId}/start`, { method: "POST" }),
   reportMatchResult: (matchId, payload) =>
     request(`/matches/${matchId}/result`, { method: "POST", body: payload }),
   correctMatchResult: (matchId, payload) =>

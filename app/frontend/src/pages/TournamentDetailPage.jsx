@@ -505,6 +505,12 @@ export default function TournamentDetailPage() {
           isOwner={Boolean(isOwner)}
           tournamentStatus={status}
           onSelectMatch={setSelectedMatch}
+          onStartMatch={(match) =>
+            runAction(
+              () => api.startMatch(match.id),
+              `Match #${match.id} is now LIVE.`
+            )
+          }
         />
       )}
 
