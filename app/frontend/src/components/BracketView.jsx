@@ -1,7 +1,15 @@
+import { useState } from "react";
 import { StatusBadge } from "./Badges.jsx";
 import { EditIcon, TeamMonogram } from "./Icons.jsx";
 
-function MatchCard({ match, teamNames, isOwner, canEditTournament, onSelectMatch }) {
+function MatchCard({
+  match,
+  teamNames,
+  isOwner,
+  canEditTournament,
+  onSelectMatch,
+  selectedTeamId,
+}) {
   const hasHome = match.home_team_id !== null && match.home_team_id !== undefined;
   const hasAway = match.away_team_id !== null && match.away_team_id !== undefined;
   const hasWinner = match.winner_id !== null && match.winner_id !== undefined;
@@ -23,9 +31,15 @@ function MatchCard({ match, teamNames, isOwner, canEditTournament, onSelectMatch
 
   const homeWin = Boolean(match.winner_id && match.winner_id === match.home_team_id);
   const awayWin = Boolean(match.winner_id && match.winner_id === match.away_team_id);
+  let highlightClass = "";
+  if (selectedTeamId) {
+    const tid = Number(selectedTeamId);
+    const matchesTeam = match.home_team_id === tid || match.away_team_id === tid;
+    highlightClass = matchesTeam ? "is-highlighted" : "is-dimmed";
+  }
 
   return (
-    <div className="match-card">
+    <div className={["match-card", highlightClass].filter(Boolean).join(" ")}>
       <div className="match-card-header">
         <span className="mono">
           M#{match.id} · v{match.version}
@@ -98,6 +112,7 @@ function BracketLane({
   isOwner,
   canEditTournament,
   onSelectMatch,
+  selectedTeamId,
 }) {
   return (
     <div className="bracket-scroll">
@@ -127,6 +142,7 @@ function BracketLane({
                             isOwner={isOwner}
                             canEditTournament={canEditTournament}
                             onSelectMatch={onSelectMatch}
+                            selectedTeamId={selectedTeamId}
                           />
                         ))}
                       </div>
@@ -139,6 +155,7 @@ function BracketLane({
                         isOwner={isOwner}
                         canEditTournament={canEditTournament}
                         onSelectMatch={onSelectMatch}
+                        selectedTeamId={selectedTeamId}
                       />
                     ))}
               </div>
@@ -184,6 +201,8 @@ export default function BracketView({
   tournamentStatus,
   onSelectMatch,
 }) {
+  const [selectedTeamId, setSelectedTeamId] = useState("");
+
   if (!bracket || !bracket.rounds || bracket.rounds.length === 0) {
     return (
       <div className="card">
@@ -199,6 +218,7 @@ export default function BracketView({
   const teamNames = Object.fromEntries(teams.map((t) => [t.id, t.name]));
   const canEditTournament =
     tournamentStatus !== "cancelled" && tournamentStatus !== "draft";
+  const sortedTeams = [...teams].sort((a, b) => a.name.localeCompare(b.name));
   const isDoubleElim = bracket.format === "double_elimination";
   const isTree = bracket.format === "single_elimination" || isDoubleElim;
   const deLanes = isDoubleElim ? partitionDoubleEliminationLanes(bracket.rounds) : [];
@@ -215,6 +235,19 @@ export default function BracketView({
               : "Live scores and automatic progression"}
           </div>
         </div>
+        <select
+          name="team_filter"
+          aria-label="Filter matches by team"
+          value={selectedTeamId}
+          onChange={(e) => setSelectedTeamId(e.target.value)}
+        >
+          <option value="">All teams</option>
+          {sortedTeams.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {isDoubleElim ? (
@@ -234,6 +267,7 @@ export default function BracketView({
                 isOwner={isOwner}
                 canEditTournament={canEditTournament}
                 onSelectMatch={onSelectMatch}
+                selectedTeamId={selectedTeamId}
               />
             </section>
           ))}
@@ -245,6 +279,7 @@ export default function BracketView({
           isOwner={isOwner}
           canEditTournament={canEditTournament}
           onSelectMatch={onSelectMatch}
+          selectedTeamId={selectedTeamId}
         />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -262,6 +297,7 @@ export default function BracketView({
                     isOwner={isOwner}
                     canEditTournament={canEditTournament}
                     onSelectMatch={onSelectMatch}
+                    selectedTeamId={selectedTeamId}
                   />
                 ))}
               </div>

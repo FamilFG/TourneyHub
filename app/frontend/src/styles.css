@@ -1021,6 +1021,15 @@ textarea:focus {
   border-color: var(--border-strong);
 }
 
+.match-card.is-highlighted {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(255, 85, 0, 0.35);
+}
+
+.match-card.is-dimmed {
+  opacity: 0.45;
+}
+
 .match-card-header {
   display: flex;
   justify-content: space-between;
