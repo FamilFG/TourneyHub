@@ -78,9 +78,9 @@ def test_round_robin_active_and_finished_summary_with_walkover(
     alpha_matches = [
         m for m in matches if alpha_id in (m["home_team_id"], m["away_team_id"])
     ]
-    other_match = [
+    other_match = next(
         m for m in matches if alpha_id not in (m["home_team_id"], m["away_team_id"])
-    ][0]
+    )
     assert len(alpha_matches) == 2
 
     # Report first Alpha match as a normal 3-1 win.
