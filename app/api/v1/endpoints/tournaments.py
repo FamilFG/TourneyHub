@@ -1,5 +1,6 @@
 """Tournament CRUD, lifecycle, audit log, and export endpoints."""
 
+import json
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -29,6 +30,8 @@ from app.infrastructure.repositories.match_repository import MatchRepository
 from app.infrastructure.repositories.standing_repository import StandingRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
 from app.schemas.audit import AuditLogEntryResponse
+from app.schemas.match import RoundResponse
+from app.schemas.team import TeamResponse
 from app.schemas.tournament import (
     TournamentCreate,
     TournamentResponse,
@@ -217,6 +220,61 @@ def get_tournament_summary(
         walkover_count=walkover_count,
         leader_team_name=leader_team_name,
         leader_points=leader_points,
+    )
+
+
+@router.get("/{tournament_id}/snapshot")
+def export_tournament_snapshot(
+    tournament_id: int,
+    current_user: OptionalCurrentUser,
+    db: DbSession,
+) -> Response:
+    """Export a complete tournament snapshot as a downloadable JSON archive."""
+    repo = TournamentRepository(db)
+    tournament = get_visible_tournament_or_404(repo, tournament_id, current_user)
+
+    teams = repo.list_teams(tournament)
+    rounds = MatchRepository(db).list_rounds_with_matches(tournament.id)
+    standings = StandingRepository(db).list_by_tournament(tournament.id)
+    audit_logs = AuditLogRepository(db).list_by_tournament(tournament.id, limit=500)
+
+    payload = {
+        "tournament": TournamentResponse.model_validate(tournament).model_dump(
+            mode="json"
+        ),
+        "teams": [
+            TeamResponse.model_validate(team).model_dump(mode="json") for team in teams
+        ],
+        "rounds": [
+            RoundResponse.model_validate(rnd).model_dump(mode="json") for rnd in rounds
+        ],
+        "standings": [
+            {
+                "position": row.position,
+                "team_id": row.team_id,
+                "team_name": row.team.name if row.team else None,
+                "played": row.played,
+                "wins": row.wins,
+                "draws": row.draws,
+                "losses": row.losses,
+                "goals_for": row.goals_for,
+                "goals_against": row.goals_against,
+                "goal_difference": row.goal_difference,
+                "points": row.points,
+            }
+            for row in standings
+        ],
+        "audit_log_count": len(audit_logs),
+    }
+
+    return Response(
+        content=json.dumps(payload, indent=2),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="tourneyhub-{tournament.id}-snapshot.json"'
+            )
+        },
     )
 
 
