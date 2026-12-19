@@ -71,3 +71,43 @@ def test_rbac_boundaries_and_admin_registration_guard(client: TestClient) -> Non
         },
     )
     assert admin_reg.status_code == 422, admin_reg.text
+
+
+def test_public_tournaments_pagination_slicing(client: TestClient) -> None:
+    """Slice public tournaments list cleanly with non-overlapping limit/offset."""
+    _, org_headers = register_and_login(
+        client, email="page_org@example.com", role="organizer"
+    )
+
+    created_ids: list[int] = []
+    for name in ("Cup One", "Cup Two", "Cup Three"):
+        created = client.post(
+            "/api/v1/tournaments",
+            json={"name": name, "format": "round_robin"},
+            headers=org_headers,
+        )
+        assert created.status_code == 201, created.text
+        tournament_id = created.json()["id"]
+
+        opened = client.patch(
+            f"/api/v1/tournaments/{tournament_id}",
+            json={"status": "registration"},
+            headers=org_headers,
+        )
+        assert opened.status_code == 200, opened.text
+        created_ids.append(tournament_id)
+
+    page1_res = client.get("/api/v1/tournaments?limit=2&offset=0")
+    assert page1_res.status_code == 200, page1_res.text
+    page1 = page1_res.json()
+    assert len(page1) == 2
+
+    page2_res = client.get("/api/v1/tournaments?limit=2&offset=2")
+    assert page2_res.status_code == 200, page2_res.text
+    page2 = page2_res.json()
+    assert len(page2) == 1
+
+    page1_ids = {item["id"] for item in page1}
+    page2_ids = {item["id"] for item in page2}
+    assert page1_ids.isdisjoint(page2_ids)
+    assert page1_ids | page2_ids == set(created_ids)
