@@ -60,3 +60,23 @@ class TournamentResponse(BaseModel):
     status: TournamentStatusLiteral
     organizer_id: int
     created_at: datetime
+
+
+class TournamentSummaryResponse(BaseModel):
+    """Aggregated read-only summary metrics for a tournament."""
+
+    tournament_id: int
+    tournament_name: str
+    format: TournamentFormatLiteral
+    status: TournamentStatusLiteral
+    total_teams: int
+    total_matches: int
+    completed_matches: int
+    remaining_matches: int
+    completion_pct: float
+    total_goals: int
+    avg_goals_per_match: float
+    walkover_count: int
+    leader_team_name: str | None
+    leader_points: int | None
+

@@ -12,6 +12,7 @@ from app.api.deps import (
     get_tournament_or_404,
     get_visible_tournament_or_404,
 )
+from app.application.use_cases._match_sync import is_bye_match
 from app.application.use_cases.export_tournament import ExportTournamentUseCase
 from app.core.config import get_settings
 from app.core.features import ensure_feature_enabled
@@ -24,11 +25,14 @@ from app.infrastructure.cache.simulation_cache import get_simulation_cache
 from app.infrastructure.database.models.audit_log_model import AuditLogModel
 from app.infrastructure.database.models.tournament_model import TournamentModel
 from app.infrastructure.repositories.audit_log_repository import AuditLogRepository
+from app.infrastructure.repositories.match_repository import MatchRepository
+from app.infrastructure.repositories.standing_repository import StandingRepository
 from app.infrastructure.repositories.tournament_repository import TournamentRepository
 from app.schemas.audit import AuditLogEntryResponse
 from app.schemas.tournament import (
     TournamentCreate,
     TournamentResponse,
+    TournamentSummaryResponse,
     TournamentUpdate,
 )
 
@@ -157,6 +161,63 @@ def get_tournament_audit_log(
     repo = TournamentRepository(db)
     tournament = get_visible_tournament_or_404(repo, tournament_id, current_user)
     return AuditLogRepository(db).list_by_tournament(tournament.id, limit=limit)
+
+
+@router.get("/{tournament_id}/summary", response_model=TournamentSummaryResponse)
+def get_tournament_summary(
+    tournament_id: int,
+    current_user: OptionalCurrentUser,
+    db: DbSession,
+) -> TournamentSummaryResponse:
+    """Return aggregated read-only analytics summary for a visible tournament."""
+    repo = TournamentRepository(db)
+    tournament = get_visible_tournament_or_404(repo, tournament_id, current_user)
+
+    teams = repo.list_teams(tournament)
+    matches = MatchRepository(db).list_by_tournament(tournament.id)
+    standings = StandingRepository(db).list_by_tournament(tournament.id)
+
+    playable_matches = [m for m in matches if not is_bye_match(m)]
+    total_matches = len(playable_matches)
+    completed_matches = sum(
+        1 for m in playable_matches if m.status in ("completed", "walkover")
+    )
+    remaining_matches = total_matches - completed_matches
+    completion_pct = (
+        round((completed_matches / total_matches) * 100, 1)
+        if total_matches > 0
+        else 0.0
+    )
+
+    scored = [
+        m
+        for m in playable_matches
+        if m.home_score is not None and m.away_score is not None
+    ]
+    total_goals = sum(m.home_score + m.away_score for m in scored)
+    avg_goals_per_match = round(total_goals / len(scored), 2) if scored else 0.0
+    walkover_count = sum(1 for m in playable_matches if m.status == "walkover")
+
+    leader = standings[0] if standings else None
+    leader_team_name = leader.team.name if (leader and leader.team) else None
+    leader_points = leader.points if leader else None
+
+    return TournamentSummaryResponse(
+        tournament_id=tournament.id,
+        tournament_name=tournament.name,
+        format=tournament.format,
+        status=tournament.status,
+        total_teams=len(teams),
+        total_matches=total_matches,
+        completed_matches=completed_matches,
+        remaining_matches=remaining_matches,
+        completion_pct=completion_pct,
+        total_goals=total_goals,
+        avg_goals_per_match=avg_goals_per_match,
+        walkover_count=walkover_count,
+        leader_team_name=leader_team_name,
+        leader_points=leader_points,
+    )
 
 
 @router.get("/{tournament_id}/export")
