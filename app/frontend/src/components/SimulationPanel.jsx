@@ -3,7 +3,13 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import Alert from "./Alert.jsx";
 import { DeltaBadge } from "./Badges.jsx";
-import { ActivityIcon, PlayIcon, SlidersIcon, TeamMonogram } from "./Icons.jsx";
+import {
+  ActivityIcon,
+  DownloadIcon,
+  PlayIcon,
+  SlidersIcon,
+  TeamMonogram,
+} from "./Icons.jsx";
 
 const PALETTE = [
   "#FF5500",
@@ -185,6 +191,16 @@ export default function SimulationPanel({
     tournamentStatus !== "registration" &&
     tournamentStatus !== "cancelled" &&
     Boolean(bracket?.rounds?.length);
+  const sorted =
+    sim?.probabilities?.length > 0
+      ? [...sim.probabilities].sort(
+          (a, b) => b.win_probability - a.win_probability
+        )
+      : [];
+  const favorite = sorted[0];
+  const runnerUp = sorted[1];
+  const margin =
+    favorite?.win_probability - (runnerUp?.win_probability ?? 0);
 
   const openMatches = useMemo(() => {
     if (!bracket?.rounds) return [];
@@ -362,6 +378,47 @@ export default function SimulationPanel({
                 {sim.assumptions}
               </span>
             </Alert>
+
+            {sim?.probabilities?.length > 0 && (
+              <div className="card-subtle" style={{ marginTop: 14 }}>
+                <div className="page-header" style={{ marginBottom: 0, alignItems: "center" }}>
+                  <div>
+                    <strong>
+                      Title Favorite: {favorite.team_name}
+                    </strong>{" "}
+                    <span className="mono">
+                      ({favorite.win_probability.toFixed(2)}%)
+                    </span>
+                    {runnerUp && (
+                      <span className="muted small">
+                        {" "}
+                        (+{margin.toFixed(2)}% lead over {runnerUp.team_name})
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-small"
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(sim, null, 2)], {
+                        type: "application/json",
+                      });
+                      const url = window.URL.createObjectURL(blob);
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = `tourneyhub-${tournamentId}-forecast.json`;
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                      window.URL.revokeObjectURL(url);
+                    }}
+                  >
+                    <DownloadIcon size={13} />
+                    Export Forecast JSON
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="prob-list" style={{ marginTop: 14 }}>
               {sim.probabilities.map((item, idx) => (
