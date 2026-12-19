@@ -5,6 +5,7 @@ import { EditIcon, PlusIcon, TeamMonogram } from "./Icons.jsx";
 
 export default function TeamsPanel({
   tournamentId,
+  organizerId,
   teams,
   status,
   user,
@@ -37,6 +38,12 @@ export default function TeamsPanel({
               (user.role === "admin" || user.id === team.captain_id) &&
               status !== "finished" &&
               status !== "cancelled";
+            const canWithdraw =
+              user &&
+              status === "registration" &&
+              (user.role === "admin" ||
+                user.id === team.captain_id ||
+                user.id === organizerId);
             return (
               <div key={team.id} className="team-card">
                 <div className="team-card-head">
@@ -95,19 +102,42 @@ export default function TeamsPanel({
                     </button>
                   </form>
                 ) : (
-                  canRename && (
-                    <div>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-small"
-                        onClick={() => {
-                          setEditingTeamId(team.id);
-                          setEditName(team.name);
-                        }}
-                      >
-                        <EditIcon size={12} />
-                        Rename Team
-                      </button>
+                  (canRename || canWithdraw) && (
+                    <div className="btn-row">
+                      {canRename && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-small"
+                          onClick={() => {
+                            setEditingTeamId(team.id);
+                            setEditName(team.name);
+                          }}
+                        >
+                          <EditIcon size={12} />
+                          Rename Team
+                        </button>
+                      )}
+                      {canWithdraw && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-small"
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                `Withdraw "${team.name}" from this tournament?`
+                              )
+                            ) {
+                              return;
+                            }
+                            runAction(
+                              () => api.withdrawTeam(tournamentId, team.id),
+                              `Team "${team.name}" withdrawn.`
+                            );
+                          }}
+                        >
+                          Withdraw
+                        </button>
+                      )}
                     </div>
                   )
                 )}

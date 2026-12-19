@@ -162,6 +162,10 @@ export const api = {
       method: "POST",
       body: { name },
     }),
+  withdrawTeam: (tournamentId, teamId) =>
+    request(`/tournaments/${tournamentId}/teams/${teamId}`, {
+      method: "DELETE",
+    }),
   renameTeam: (teamId, name) =>
     request(`/teams/${teamId}`, { method: "PATCH", body: { name } }),
 
