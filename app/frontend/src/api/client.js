@@ -147,6 +147,8 @@ export const api = {
     request("/tournaments", { method: "POST", body: payload }),
   updateTournament: (id, changes) =>
     request(`/tournaments/${id}`, { method: "PATCH", body: changes }),
+  deleteTournament: (id) =>
+    request(`/tournaments/${id}`, { method: "DELETE" }),
   cancelTournament: (id) =>
     request(`/tournaments/${id}/cancel`, { method: "POST" }),
   generateBracket: (id) =>
