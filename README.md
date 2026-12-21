@@ -12,7 +12,7 @@
   <a href="https://github.com/FamilFG/TourneyHub/actions/workflows/ci.yml"><img src="https://github.com/FamilFG/TourneyHub/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
   <a href="https://github.com/FamilFG/TourneyHub/actions/workflows/cd.yml"><img src="https://github.com/FamilFG/TourneyHub/actions/workflows/cd.yml/badge.svg" alt="CD Status" /></a>
   <img src="https://img.shields.io/badge/Coverage-93%25-brightgreen" alt="Coverage 93%" />
-  <img src="https://img.shields.io/badge/Tests-145%20passed-success" alt="145 Tests Passed" />
+  <img src="https://img.shields.io/badge/Tests-165%20passed-success" alt="165 Tests Passed" />
   <img src="https://img.shields.io/badge/Release-v1.0.0-blue" alt="Release v1.0.0" />
 </p>
 
@@ -71,7 +71,7 @@
 ```mermaid
 flowchart LR
     DEV["1. Feature Branch + Commit (PW#1)"] --> PR["2. Pull Request to main"]
-    PR --> CI["3. GitHub Actions CI: ruff + 145 pytest >=85% + Vite + Docker build (PW#3, PW#4)"]
+    PR --> CI["3. GitHub Actions CI: ruff + 165 pytest >=85% + Vite + Docker build (PW#3, PW#4)"]
     CI -->|"Green Checks + Review"| MERGE["4. Merge to main"]
     MERGE --> CD["5. GitHub Actions CD (.github/workflows/cd.yml) -> GHCR (PW#6)"]
     MERGE --> RENDER["6. Render Auto-Deploy (Docker + Alembic + Demo Seed) (PW#5, PW#7)"]
@@ -366,7 +366,7 @@ python -m ruff check app tests migrations scripts
 | **Specifications & Planning** | [PROJECT_SPEC.md](./PROJECT_SPEC.md), [TEAM_ROLES.md](./TEAM_ROLES.md), and [docs/BLUEPRINT.md](./docs/BLUEPRINT.md) |
 | **OOP & Design Patterns** | Strategy, Factory, Observer, Command (`ReportResult` + undo), Decorator (`CachedStandingsService`), Repository, SRP & OCP |
 | **Functional Error Handling** | Monads in `app/domain/monads/`: `Either`, `Maybe`, `Writer`, `ListMonad` |
-| **Testing & Quality** | `145` passing tests (**92.5% coverage**): unit, **property-based**, AST architecture fitness, NFR benchmarks, integration & security regression suites + defect density reports |
+| **Testing & Quality** | `165` passing tests (**92.5% coverage**): unit, **property-based**, AST architecture fitness, NFR benchmarks, integration & security regression suites + defect density reports |
 | **Architecture & ADRs** | Clean Architecture enforced via `tests/unit/test_architecture.py` and documented across 10 ADRs in `docs/adr/` |
 | **Version Control & CI/CD** | Protected `main`, feature branches, PR reviews, GitHub Actions CI (`ci.yml`) + CD to GHCR (`cd.yml`), and Render production deployment |
 | **Refactoring** | Documented `BracketService` refactoring (`18c71aa` → `BracketStrategy` + `BracketFactory`) with code smells & maintainability metrics |
