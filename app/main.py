@@ -114,12 +114,19 @@ def create_app() -> FastAPI:
     @application.get("/health", tags=["health"])
     def health_check() -> dict[str, str]:
         """Return basic application liveness status."""
-        raise RuntimeError("Simulated production outage for monitoring demo")
+        current_settings = get_settings()
+        return {
+            "status": "ok",
+            "app": current_settings.app_name,
+            "environment": current_settings.environment,
+            "release_channel": current_settings.release_channel,
+            "version": APP_VERSION,
+        }
 
     @application.head("/health", tags=["health"], include_in_schema=False)
     def health_check_head() -> Response:
         """Support HEAD liveness probes used by UptimeRobot free monitors."""
-        raise RuntimeError("Simulated production outage for monitoring demo")
+        return Response(status_code=200)
 
     @application.get("/ready", tags=["health"])
     def readiness_check(db: DbSession) -> Response:
