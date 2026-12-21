@@ -54,7 +54,7 @@ export default function Navbar() {
             title="Live backend status and release channel from /api/v1/features"
           >
             <span className="channel-dot" />
-            {backendOnline ? `v${version} · ${releaseChannel}` : "API Offline"}
+            {backendOnline ? `v${version} · ${releaseChannel} · LIVE` : "API Offline"}
           </span>
 
           <button
