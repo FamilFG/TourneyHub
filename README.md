@@ -47,7 +47,7 @@
 - **Live Production App (Render):** [https://tourneyhub-db5s.onrender.com](https://tourneyhub-db5s.onrender.com)
 - **Live Health Probe:** [https://tourneyhub-db5s.onrender.com/health](https://tourneyhub-db5s.onrender.com/health)
 - **Interactive Swagger API Docs:** [https://tourneyhub-db5s.onrender.com/docs](https://tourneyhub-db5s.onrender.com/docs)
-- **Video Presentation:** *TBD — link to Unlisted YouTube / Google Drive video will be added once recorded.*
+- **Video Presentation (Google Drive):** [Watch TourneyHub Presentation (14:59)](https://drive.google.com/file/d/1lTt-kKG18Olf5-aWNDycsxB7b4IHUpAf/view?usp=sharing)
 
 > *Note:* The live service runs on Render's Free tier (`Oregon US West`) connected to managed Render PostgreSQL (`tourneyhub-db`) and is monitored via UptimeRobot (`/health`). First requests after inactivity may take ~50s to wake up.
 
@@ -55,14 +55,14 @@
 
 | Segment | Content & Covered Practices | Timestamp | Presenter |
 |---|---|---|---|
-| **0. Introduction** | Team members, TourneyHub overview & pipeline diagram | `TBD` | Danil |
-| **1. Repository Tour** | Branches, PRs & commits across all 5 members (`PW#1`, `PW#2`) | `TBD` | Famil |
-| **2. App & Container** | Local run + `docker build` & `docker run` (`PW#2`, `PW#5`) | `TBD` | Kamran |
-| **3. Tests** | Run `pytest`, intentionally break 1 test, fix & pass (`PW#3`) | `TBD` | Tural |
-| **4. Design Patterns** | Live code walkthrough of OOP patterns & *why* (`Bonus`) | `TBD` | Yusif |
-| **5. Commit to Production** | Branch -> PR -> CI -> Merge -> CD to GHCR -> Render live refresh (`PW#4`, `PW#6`, `PW#7`) | `TBD` | Famil |
-| **6. Failure & Recovery** | Broken deploy -> Render logs -> UptimeRobot alert -> Rollback (`PW#8`) | `TBD` | Tural / Famil |
-| **7. Wrap-up** | Lessons learned & team contribution summary | `TBD` | Danil |
+| **0. Introduction** | Team members, TourneyHub overview & pipeline diagram | `00:00` | Danil |
+| **1. Repository Tour** | Branches, PRs & commits across all 5 members (`PW#1`, `PW#2`) | `01:28` | Famil |
+| **2. App & Container** | Local run + `docker build` & `docker run` (`PW#2`, `PW#5`) | `03:24` | Kamran |
+| **3. Tests** | Run `pytest`, intentionally break 1 test, fix & pass (`PW#3`) | `05:37` | Tural |
+| **4. Design Patterns** | Live code walkthrough of OOP patterns & *why* (`Bonus`) | `07:09` | Yusif |
+| **5. Commit to Production** | Branch -> PR -> CI -> Merge -> CD to GHCR -> Render live refresh (`PW#4`, `PW#6`, `PW#7`) | `09:03` | Famil |
+| **6. Failure & Recovery** | Broken deploy -> Render logs -> UptimeRobot alert -> Rollback (`PW#8`) | `11:18` | Tural / Famil |
+| **7. Wrap-up** | Lessons learned & team contribution summary | `13:38` | Danil |
 
 ---
 
